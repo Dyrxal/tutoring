@@ -157,7 +157,8 @@ export default function Home(){
  const pct=(c:Course)=>lessons(c).length?Math.round(100*lessons(c).filter(l=>completed.includes(l.id)).length/lessons(c).length):0;
  const currentProfile=students.find(s=>s.id===userId);
  const emailPrefix=session?.user?.email?.split("@")[0];
- const sidebarName=isTutor?(emailPrefix||"Preview account"):(currentProfile?.full_name||emailPrefix||"Student");
+ const sidebarProfileName=currentProfile?.full_name?.trim().replace(/(?:\s+[-–—]\s*student|\s+\(student\))$/i,"");
+ const sidebarName=isTutor?(emailPrefix||"Preview account"):(sidebarProfileName||emailPrefix||"Student");
  const recentDashboardTask=last?visible.flatMap(c=>c.modules.flatMap(chapter=>chapter.lessons.map(lesson=>({course:c,chapter,lesson})))).find(task=>task.lesson.id===last):undefined;
  const dashboardTask=recentDashboardTask||automaticNextTask(visible,completed,last)||null;
  const dashboardCoreQuestions=dashboardTask?.lesson.questions.slice(0,8)||[];
