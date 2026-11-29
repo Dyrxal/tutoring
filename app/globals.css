@@ -389,12 +389,12 @@
 .student-dashboard-dark-pilot .student-dashboard-lesson-card,.student-dashboard-dark-pilot .student-dashboard-course-card{background:var(--dashboard-card);border:1px solid var(--dashboard-border);color:#e7eff2;box-shadow:none}
 .student-dashboard-dark-pilot .student-dashboard-lesson-card{min-height:224px;padding:24px 26px;border-radius:12px}
 @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
- .student-dashboard-continue [data-proximity-glow] {
+ [data-dashboard-glow] [data-proximity-glow] {
   position: relative;
   isolation: isolate;
  }
- .student-dashboard-continue [data-proximity-glow]::before,
- .student-dashboard-continue [data-proximity-glow]::after {
+ [data-dashboard-glow] [data-proximity-glow]::before,
+ [data-dashboard-glow] [data-proximity-glow]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -403,12 +403,13 @@
   opacity: var(--glow-opacity, 0);
   transition: opacity 160ms ease-out;
  }
- .student-dashboard-continue [data-proximity-glow]::before {
+ [data-dashboard-glow] .assigned-tasks-frame {border-radius:12px}
+ [data-dashboard-glow] [data-proximity-glow]::before {
   z-index: -1;
   background: radial-gradient(ellipse 230px 190px at var(--glow-x, 50%) var(--glow-y, 50%), rgb(159 217 240 / 13%), transparent);
  }
  @supports (mask-composite: exclude) {
-  .student-dashboard-continue [data-proximity-glow]::after {
+  [data-dashboard-glow] [data-proximity-glow]::after {
    inset: -1px;
    padding: 1px;
    background: radial-gradient(circle 180px at var(--glow-x, 50%) var(--glow-y, 50%), rgb(177 224 244 / 78%), transparent);
@@ -416,6 +417,8 @@
    mask-composite: exclude;
   }
  }
+ [data-dashboard-glow] .assigned-tasks-frame::before {z-index:1}
+ [data-dashboard-glow] .assigned-tasks-frame::after {inset:0}
 }
 .student-dashboard-dark-pilot .dashboard-course-context{color:#bad2dc;font-size:11px;letter-spacing:.15em}
 .student-dashboard-dark-pilot .dashboard-lesson-copy h3{font-size:26px;color:#eef4f6;margin:13px 0 5px}

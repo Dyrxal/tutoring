@@ -49,7 +49,8 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,timezone}:{
  },[]);
  return <section className="student-dashboard-assigned" aria-labelledby="assigned-tasks-heading">
   <div className="dashboard-section-heading"><div><h2 id="assigned-tasks-heading">Assigned tasks</h2><p>Tasks your tutor has chosen for you.</p></div></div>
-  <div ref={card} className="student-dashboard-lesson-card assigned-tasks-card">
+  <div className="assigned-tasks-frame" data-proximity-glow="">
+   <div ref={card} className="student-dashboard-lesson-card assigned-tasks-card">
    {loading?<p className="dashboard-lesson-description" role="status">Loading assigned tasks…</p>
     :error?<div><p role="alert">Your assigned tasks could not be loaded.</p><Button variant="outline" onClick={onRetry}>Try again</Button></div>
     :items.length?<ul className="assigned-tasks-list">{items.map(({row,task,answeredCount,requiredCount})=><li key={row.id}>
@@ -57,6 +58,7 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,timezone}:{
      <Button className="dashboard-continue-button" onClick={()=>onOpen(task)}>Open task <ChevronRight size={17}/></Button>
     </li>)}</ul>
     :<div className="dashboard-lesson-copy"><h3>No tasks assigned yet</h3><p className="dashboard-lesson-description">Tasks will appear here when your tutor assigns them.</p></div>}
+   </div>
   </div>
  </section>;
 }
