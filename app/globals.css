@@ -374,7 +374,6 @@
 .student-dashboard-dark-pilot .side-foot{border-color:#27343b;padding:17px 10px 0}
 .student-dashboard-dark-pilot .side-foot strong{color:#e3edf1;font-size:13px}
 .student-dashboard-dark-pilot .side-foot small{color:#a5b5bd;font-size:12px;margin-top:3px}
-.student-dashboard-dark-pilot .side-foot .student-avatar{width:42px;height:42px;background:#27363d;color:#d4edf6;border:0}
 .student-dashboard-dark-pilot .workspace{background:var(--dashboard-night);color:#e3ebef;min-width:0}
 .student-dashboard-dark-pilot .topbar{display:none}
 .student-dashboard-dark-pilot .content{width:100%;max-width:none;margin:0;padding:0 0 60px}
