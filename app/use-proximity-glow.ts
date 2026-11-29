@@ -4,31 +4,38 @@ const glowReach = 72;
 const glowMedia = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 
 export function useProximityGlow(enabled: boolean) {
- return useCallback((card: HTMLDivElement | null) => {
-  if (!enabled || !card) return;
+ return useCallback((dashboard: HTMLDivElement | null) => {
+  if (!enabled || !dashboard) return;
 
   const media = window.matchMedia(glowMedia);
   let listeners: AbortController | undefined;
   let pointer: {x: number; y: number} | undefined;
   let frame = 0;
-  let glowing = false;
+  let glowing = new Set<HTMLElement>();
 
   const paint = () => {
    frame = 0;
    if (!pointer) return;
-   const bounds = card.getBoundingClientRect();
-   const dx = Math.max(bounds.left - pointer.x, pointer.x - bounds.right, 0);
-   const dy = Math.max(bounds.top - pointer.y, pointer.y - bounds.bottom, 0);
-   const opacity = 1 - Math.hypot(dx, dy) / glowReach;
-   if (opacity <= 0) {
-    if (glowing) card.style.removeProperty("--glow-opacity");
-    glowing = false;
-    return;
+   const nearby: {card: HTMLElement; x: number; y: number; opacity: number}[] = [];
+   // Read all bounds before changing any styles, once per animation frame.
+   for (const card of dashboard.querySelectorAll<HTMLElement>("[data-proximity-glow]")) {
+    const bounds = card.getBoundingClientRect();
+    const dx = Math.max(bounds.left - pointer.x, pointer.x - bounds.right, 0);
+    const dy = Math.max(bounds.top - pointer.y, pointer.y - bounds.bottom, 0);
+    const opacity = 1 - Math.hypot(dx, dy) / glowReach;
+    if (opacity > 0) nearby.push({card, x: pointer.x - bounds.left, y: pointer.y - bounds.top, opacity});
    }
-   card.style.setProperty("--glow-x", `${pointer.x - bounds.left}px`);
-   card.style.setProperty("--glow-y", `${pointer.y - bounds.top}px`);
-   card.style.setProperty("--glow-opacity", opacity.toFixed(3));
-   glowing = true;
+   const next = new Set<HTMLElement>();
+   for (const {card,x,y,opacity} of nearby) {
+    card.style.setProperty("--glow-x", `${x}px`);
+    card.style.setProperty("--glow-y", `${y}px`);
+    card.style.setProperty("--glow-opacity", opacity.toFixed(3));
+    next.add(card);
+   }
+   for (const card of glowing) {
+    if (!next.has(card)) card.style.removeProperty("--glow-opacity");
+   }
+   glowing = next;
   };
 
   function schedule() {
@@ -39,8 +46,8 @@ export function useProximityGlow(enabled: boolean) {
    pointer = undefined;
    if (frame) window.cancelAnimationFrame(frame);
    frame = 0;
-   glowing = false;
-   card.style.removeProperty("--glow-opacity");
+   for (const card of glowing) card.style.removeProperty("--glow-opacity");
+   glowing.clear();
   };
 
   function move(event: PointerEvent) {
@@ -76,8 +83,10 @@ export function useProximityGlow(enabled: boolean) {
    media.removeEventListener("change", updateListeners);
    listeners?.abort();
    clear();
-   card.style.removeProperty("--glow-x");
-   card.style.removeProperty("--glow-y");
+   for (const card of dashboard.querySelectorAll<HTMLElement>("[data-proximity-glow]")) {
+    card.style.removeProperty("--glow-x");
+    card.style.removeProperty("--glow-y");
+   }
   };
  }, [enabled]);
 }
