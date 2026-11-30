@@ -1,5 +1,6 @@
 "use client";
-import {Children,useState,type ReactNode} from "react";
+import {Children,useId,useState,type ReactNode} from "react";
+import {ChevronUp} from "lucide-react";
 import PracticeGroups from "./PracticeGroups";
 import CoreCompletion from "./CoreCompletion";
 import LessonHelpMenu,{openHelpTarget} from "./LessonHelpMenu";
@@ -12,6 +13,8 @@ export default function LessonPracticeTemplate({config,questions,help,workedExam
  const cards=Children.toArray(children);
  const [index,setIndex]=useState(0);
  const [visited,setVisited]=useState(()=>new Set([0]));
+ const [navigatorOpen,setNavigatorOpen]=useState(true);
+ const navigatorId=useId();
  const current=Math.min(index,cards.length-1);
  const firstUnanswered=questions.findIndex(q=>q.id===firstUnansweredId);
  function select(next:number,target?:string){
@@ -37,18 +40,20 @@ export default function LessonPracticeTemplate({config,questions,help,workedExam
   <section className="question-deck" aria-label="Practice questions">
    <header className="question-deck-header">
     <p className="sr-only" role="status" aria-atomic="true">Question {current+1} of {cards.length} · {optional?"Suggested":"Core"}</p>
+    <div id={navigatorId} className="question-deck-navigator" data-open={navigatorOpen} aria-hidden={!navigatorOpen} inert={!navigatorOpen}>
     <nav className="question-deck-nav" aria-label="Jump to question">
      {cards.map((_,position)=>{
       const kind=position<coreCount?"core":"suggested";
       return <button type="button" data-kind={kind} key={questions[position]?.id??position}
        aria-label={`Question ${position+1}, ${kind}`} aria-current={current===position?"step":undefined}
-       onClick={()=>select(position)}>{position+1}</button>;
+       onClick={()=>select(position)}><span aria-hidden="true">{position+1}</span></button>;
      })}
     </nav>
-    <div className="question-deck-key">
-     <span data-kind="core"><i aria-hidden="true"/>Core questions</span>
-     {suggest&&<span data-kind="suggested"><i aria-hidden="true"/>Suggested questions</span>}
     </div>
+    <button type="button" className="question-deck-toggle" aria-expanded={navigatorOpen} aria-controls={navigatorId}
+     aria-label={navigatorOpen?"Collapse question navigator":"Expand question navigator"}
+     title={navigatorOpen?"Collapse question navigator":"Expand question navigator"}
+     onClick={()=>setNavigatorOpen(open=>!open)}><ChevronUp size={17}/></button>
    </header>
    {enabled&&<p className="core-local-progress">{answered}/{coreCount} core questions answered</p>}
    {cards.map((card,position)=>(position===current||visited.has(position))&&

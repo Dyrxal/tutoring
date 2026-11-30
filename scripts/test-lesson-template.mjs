@@ -269,6 +269,8 @@ test('student practice starts with one card and exposes core and suggested quest
  assert(!html.includes('SECOND-QUESTION'));
  assert(html.includes('aria-label="Question 1, core" aria-current="step"'));
  assert(html.includes('aria-label="Question 2, suggested"'));
- assert(html.includes('Core questions'));
- assert(html.includes('Suggested questions'));
+ assert(!html.includes('>Core questions<'));
+ assert(!html.includes('>Suggested questions<'));
+ assert(html.includes('aria-label="Collapse question navigator"'));
+ assert(html.includes('aria-expanded="true"'));
 });
