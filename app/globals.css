@@ -615,6 +615,33 @@
 .year9-chapter-outline-dark .lesson-aside .outline button.selected span{background:#31495b;border-color:#a2bbcf;color:#eff4f8}
 .year9-chapter-outline-dark .lesson-aside .outline button:focus-visible{outline:2px solid #bed8f0;outline-offset:2px;z-index:1}
 
+.lesson-outline-compact {
+ grid-template-columns:repeat(auto-fill,minmax(48px,1fr));
+ gap:6px;
+ outline:none;
+}
+.lesson-outline-compact > .selected {
+ grid-column:1/-1;
+ overflow-wrap:anywhere;
+}
+.lesson-aside .lesson-outline-compact > button:not(.selected) {
+ min-height:40px;
+ gap:3px;
+ justify-content:center;
+ padding:4px;
+ background:color-mix(in srgb,currentColor 8%,transparent);
+ font-weight:600;
+ font-variant-numeric:tabular-nums;
+}
+.lesson-aside .lesson-outline-compact > button:not(.selected):hover {
+ background:color-mix(in srgb,currentColor 17%,transparent);
+}
+.lesson-outline-compact > button:focus-visible {
+ outline:2px solid var(--ring);
+ outline-offset:2px;
+ z-index:1;
+}
+
 /* Year 9 Midnight Study: keep practice support panels in the same slate finish as Learning goal. */
 .year9-chapter-outline-dark .practice-set .practice-support{background:#1b2732;border-color:#334250;border-radius:12px;color:#e2eaf1;overflow:hidden}
 .year9-chapter-outline-dark .practice-set .practice-support>summary{padding:16px 18px;color:#dce6ee}
