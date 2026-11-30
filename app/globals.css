@@ -371,9 +371,6 @@
 .student-dashboard-dark-pilot .brand-wordmark{display:flex;align-items:baseline;white-space:nowrap}
 .student-dashboard-dark-pilot .brand-wordmark strong{font-weight:800}
 .student-dashboard-dark-pilot .brand-wordmark>span{font-weight:450;color:#b9d7e2;margin-left:4px}
-.student-dashboard-dark-pilot .side-foot{border-color:#27343b;padding:17px 10px 0}
-.student-dashboard-dark-pilot .side-foot strong{color:#e3edf1;font-size:13px}
-.student-dashboard-dark-pilot .side-foot small{color:#a5b5bd;font-size:12px;margin-top:3px}
 .student-dashboard-dark-pilot .workspace{background:var(--dashboard-night);color:#e3ebef;min-width:0}
 .student-dashboard-dark-pilot .topbar{display:none}
 .student-dashboard-dark-pilot .content{width:100%;max-width:none;margin:0;padding:0 0 60px}
@@ -388,12 +385,13 @@
 .student-dashboard-dark-pilot .student-dashboard-lesson-card,.student-dashboard-dark-pilot .student-dashboard-course-card{background:var(--dashboard-card);border:1px solid var(--dashboard-border);color:#e7eff2;box-shadow:none}
 .student-dashboard-dark-pilot .student-dashboard-lesson-card{min-height:224px;padding:24px 26px;border-radius:12px}
 @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
- [data-dashboard-glow] [data-proximity-glow] {
+ [data-student-glow] [data-proximity-glow] {
+  --glow-opacity: 0;
   position: relative;
   isolation: isolate;
  }
- [data-dashboard-glow] [data-proximity-glow]::before,
- [data-dashboard-glow] [data-proximity-glow]::after {
+ [data-student-glow] [data-proximity-glow]::before,
+ [data-student-glow] [data-proximity-glow]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -402,13 +400,13 @@
   opacity: var(--glow-opacity, 0);
   transition: opacity 160ms ease-out;
  }
- [data-dashboard-glow] .assigned-tasks-frame {border-radius:12px}
- [data-dashboard-glow] [data-proximity-glow]::before {
+ [data-student-glow] .assigned-tasks-frame {border-radius:12px}
+ [data-student-glow] [data-proximity-glow]::before {
   z-index: -1;
   background: radial-gradient(ellipse 230px 190px at var(--glow-x, 50%) var(--glow-y, 50%), rgb(159 217 240 / 13%), transparent);
  }
  @supports (mask-composite: exclude) {
-  [data-dashboard-glow] [data-proximity-glow]::after {
+  [data-student-glow] [data-proximity-glow]::after {
    inset: -1px;
    padding: 1px;
    background: radial-gradient(circle 180px at var(--glow-x, 50%) var(--glow-y, 50%), rgb(177 224 244 / 78%), transparent);
@@ -416,8 +414,8 @@
    mask-composite: exclude;
   }
  }
- [data-dashboard-glow] .assigned-tasks-frame::before {z-index:1}
- [data-dashboard-glow] .assigned-tasks-frame::after {inset:0}
+ [data-student-glow] .assigned-tasks-frame::before {z-index:1}
+ [data-student-glow] .assigned-tasks-frame::after {inset:0}
 }
 .student-dashboard-dark-pilot .dashboard-course-context{color:#bad2dc;font-size:11px;letter-spacing:.15em}
 .student-dashboard-dark-pilot .dashboard-lesson-copy h3{font-size:26px;color:#eef4f6;margin:13px 0 5px}
