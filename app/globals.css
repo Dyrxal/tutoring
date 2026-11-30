@@ -756,3 +756,41 @@
 
 .student-dashboard-home .mistake-review-dashboard>.section-head>div{flex:1;min-width:0}
 @media(max-width:600px){.student-dashboard-home .mistake-review-dashboard>.section-head>.review-primary-action{width:100%}}
+
+.question-deck{
+ min-width:0;
+ margin:16px 0;
+ padding:clamp(14px,3vw,26px);
+ border:1px solid var(--border);
+ border-radius:12px;
+ background:var(--card);
+}
+.question-deck-header{
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ border-bottom:1px solid var(--border);
+ padding-bottom:14px;
+}
+.question-deck-position{display:grid;gap:3px}
+.question-deck-position span:empty{display:none}
+.question-deck-position span{font-size:13px;color:var(--muted-foreground)}
+.question-deck-nav{display:flex;flex-wrap:wrap;gap:8px}
+.question-deck-nav button:disabled{opacity:.55}
+.question-deck .core-local-progress{margin:14px 0 0}
+.question-deck-card{min-height:220px}
+.question-deck-card[hidden]{display:none}
+.question-deck .question-deck-card > .question{
+ margin:0;
+ padding:20px 0 0;
+ border:0;
+ background:transparent;
+}
+@media(max-width:600px){
+ .question-deck-nav{width:100%}
+ .question-deck-nav button{flex:1;min-width:0;font-size:12px}
+}
+.question-deck .question > .report-problem-trigger{margin-left:0}
+.question-deck .retry-question{color:var(--primary)}
