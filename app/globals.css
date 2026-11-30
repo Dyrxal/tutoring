@@ -371,9 +371,6 @@
 .student-dashboard-dark-pilot .brand-wordmark{display:flex;align-items:baseline;white-space:nowrap}
 .student-dashboard-dark-pilot .brand-wordmark strong{font-weight:800}
 .student-dashboard-dark-pilot .brand-wordmark>span{font-weight:450;color:#b9d7e2;margin-left:4px}
-.student-dashboard-dark-pilot .side-foot{border-color:#27343b;padding:17px 10px 0}
-.student-dashboard-dark-pilot .side-foot strong{color:#e3edf1;font-size:13px}
-.student-dashboard-dark-pilot .side-foot small{color:#a5b5bd;font-size:12px;margin-top:3px}
 .student-dashboard-dark-pilot .workspace{background:var(--dashboard-night);color:#e3ebef;min-width:0}
 .student-dashboard-dark-pilot .topbar{display:none}
 .student-dashboard-dark-pilot .content{width:100%;max-width:none;margin:0;padding:0 0 60px}
