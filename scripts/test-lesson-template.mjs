@@ -37,8 +37,8 @@ function assertSkippedLegacy(result,target,reason){
  if(target.lesson_flow?.template)assert.equal(flow.template,target.lesson_flow.template,'Tutor opt-out/configuration must survive');
  for(const key of ['recall','review','guided','application'])if(target.lesson_flow?.[key])assert.equal(flow[key],target.lesson_flow[key]);
  const Template=load('app/LessonPracticeTemplate.tsx').default;
- const html=renderToStaticMarkup(React.createElement(Template,{config:flow.template,questions:target.questions,help:{},workedExampleAvailable:true,tutor:false,answered:0,coreCount:Math.min(8,target.questions.length),showSuggested:true,completed:false,canComplete:false,hasNext:false,onSuggested:()=>{},onComplete:()=>{},onNext:()=>{}},target.questions.map((q,i)=>React.createElement('div',{key:i},`SAVED-QUESTION-${i}-END`))));
- assert(!html.includes('CORE QUESTIONS'));assert(!html.includes('SUGGESTED PRACTICE'));assert.equal((html.match(/SAVED-QUESTION-\d+-END/g)||[]).length,target.questions.length);
+ const html=renderToStaticMarkup(React.createElement(Template,{config:flow.template,questions:target.questions,help:{},workedExampleAvailable:true,tutor:false,answered:0,coreCount:Math.min(8,target.questions.length),completed:false,canComplete:false,hasNext:false,onComplete:()=>{},onNext:()=>{}},target.questions.map((q,i)=>React.createElement('div',{key:i},`SAVED-QUESTION-${i}-END`))));
+ assert(!html.includes('CORE QUESTIONS'));assert(!html.includes('SUGGESTED PRACTICE'));assert.equal((html.match(/SAVED-QUESTION-\d+-END/g)||[]).length,Math.min(1,target.questions.length));
  if(result.flows.has(target.id)){assert(flow.common_mistakes?.prompt);assert(flow.common_mistakes?.solution)}
 }
 
@@ -52,10 +52,10 @@ test('Year 10 identifies renamed courses by saved IDs, preserves content, scopes
  for(const target of targets){
   const flow=result.flows.get(target.id);assert.equal(target.questions.length,21);assert(flow.template.help_links[0].label);assert.equal(flow.common_mistakes,target.lesson_flow.review);
   assert(result.reports.find(r=>r.id===target.id).gaps.includes('Remember it'));
-  const props={config:flow.template,questions:target.questions,help:{},workedExampleAvailable:true,tutor:false,answered:7,coreCount:8,firstUnansweredId:target.questions[7].id,showSuggested:true,completed:false,canComplete:false,hasNext:true,onSuggested:()=>{},onComplete:async()=>{},onNext:()=>{}};
+  const props={config:flow.template,questions:target.questions,help:{},workedExampleAvailable:true,tutor:false,answered:7,coreCount:8,firstUnansweredId:target.questions[7].id,completed:false,canComplete:false,hasNext:true,onComplete:async()=>{},onNext:()=>{}};
   const children=target.questions.map((q,i)=>React.createElement('div',{key:q.id},`QUESTION-${i+1}-END`));
   const html=renderToStaticMarkup(React.createElement(Template,props,children));
-  assert.equal((html.match(/QUESTION-\d+-END/g)||[]).length,21);assert(html.indexOf('CORE QUESTIONS')<html.indexOf('QUESTION-1-END'));assert(html.indexOf('SUGGESTED PRACTICE')<html.indexOf('QUESTION-9-END'));assert(html.includes('<button disabled="">Mark complete</button>'));
+  assert.equal((html.match(/QUESTION-\d+-END/g)||[]).length,1);assert(html.includes('QUESTION-1-END'));assert(html.includes('Question 1 of 21'));
   assert(!renderToStaticMarkup(React.createElement(Template,{...props,answered:8,canComplete:true},children)).includes('<button disabled="">Mark complete</button>'));
  }
  assert.equal(year10TemplateRollout([year9]).flows.size,0);
@@ -76,10 +76,10 @@ test('whole Year 9 rollout recognises all 97 source sections without changing da
   assert.equal(target.questions.length,21);
   const flow=result.flows.get(target.id);assert(flow.template.help_links[0].label);assert.equal(flow.template.help_links[0].target,'worked_example');
   assert.equal(result.flows.has(`other-${target.id}`),false);
-  const props={config:flow.template,questions:target.questions,help:{},workedExampleAvailable:true,tutor:false,answered:7,coreCount:8,firstUnansweredId:target.questions[7].id,showSuggested:true,completed:false,canComplete:false,hasNext:true,onSuggested:()=>{},onComplete:async()=>{},onNext:()=>{}};
+  const props={config:flow.template,questions:target.questions,help:{},workedExampleAvailable:true,tutor:false,answered:7,coreCount:8,firstUnansweredId:target.questions[7].id,completed:false,canComplete:false,hasNext:true,onComplete:async()=>{},onNext:()=>{}};
   const children=target.questions.map((q,i)=>React.createElement('div',{key:q.id},`QUESTION-${i+1}-END`));
   const html=renderToStaticMarkup(React.createElement(Template,props,children));
-  assert.equal((html.match(/QUESTION-\d+-END/g)||[]).length,21);assert(html.indexOf('CORE QUESTIONS')<html.indexOf('QUESTION-1-END'));assert(html.indexOf('SUGGESTED PRACTICE')<html.indexOf('QUESTION-9-END'));
+  assert.equal((html.match(/QUESTION-\d+-END/g)||[]).length,1);assert(html.includes('QUESTION-1-END'));assert(html.includes('Question 1 of 21'));
   assert(html.includes('<button disabled="">Mark complete</button>'));
   assert(!renderToStaticMarkup(React.createElement(Template,{...props,answered:8,canComplete:true},children)).includes('<button disabled="">Mark complete</button>'));
  }
@@ -144,15 +144,15 @@ test('existing hints link by question ID; edited questions lose defaults; common
  assert(html.includes('Watch the video, answer all eight core questions'));assert(html.includes('CHALLENGE QUESTION'));
 });
 
-test('every rolled-out section renders Q1 and Q9 in their groups, resumes and gates completion at 7/8',()=>{
+test('every rolled-out section starts at Q1, supports resuming and gates completion at 7/8',()=>{
  const fixture=chapterFixture(),rollout=chapter1TemplateRollout(fixture.courses),Template=load('app/LessonPracticeTemplate.tsx').default;
  for(const target of fixture.targets){
   const config=rollout.flows.get(target.id).template;
-  const props={config,questions:target.questions,help:{},workedExampleAvailable:true,tutor:false,answered:7,coreCount:8,firstUnansweredId:target.questions[7].id,showSuggested:true,completed:false,canComplete:false,hasNext:true,onSuggested:()=>{},onComplete:async()=>{},onNext:()=>{}};
+  const props={config,questions:target.questions,help:{},workedExampleAvailable:true,tutor:false,answered:7,coreCount:8,firstUnansweredId:target.questions[7].id,completed:false,canComplete:false,hasNext:true,onComplete:async()=>{},onNext:()=>{}};
   const children=target.questions.map((q,i)=>React.createElement('div',{key:q.id},`QUESTION-${i+1}-END`));
   const html=renderToStaticMarkup(React.createElement(Template,props,children));
-  assert.equal((html.match(/QUESTION-\d+-END/g)||[]).length,21);assert(html.indexOf('CORE QUESTIONS')<html.indexOf('QUESTION-1-END'));
-  assert(html.indexOf('QUESTION-8-END')<html.indexOf('Mark complete'));assert(html.indexOf('SUGGESTED PRACTICE')<html.indexOf('QUESTION-9-END'));
+  assert.equal((html.match(/QUESTION-\d+-END/g)||[]).length,1);assert(html.includes('QUESTION-1-END'));assert(html.includes('Question 1 of 21'));
+  assert(html.indexOf('QUESTION-1-END')<html.indexOf('Mark complete'));
   assert(html.includes('7/8 core questions answered'));assert(html.includes('<button disabled="">Mark complete</button>'));assert(html.includes('Continue with first unanswered'));
   const complete=renderToStaticMarkup(React.createElement(Template,{...props,answered:8,canComplete:true},children));assert(!complete.includes('<button disabled="">Mark complete</button>'));
  }
@@ -192,14 +192,14 @@ test('a different lesson uses its own help links, reminders and common mistakes'
  assert.equal(configuredHelpChoices(resolved.template,['algebra'],{algebra:{title:'',steps:[]}},false)[0].target,undefined);
 });
 
-test('template renders 8/13 groups, local progress and the nearby completion action',()=>{
+test('template renders a question card, local progress and the nearby completion action',()=>{
  const Template=load('app/LessonPracticeTemplate.tsx').default;
  const config=resolveLessonFlow({id:lesson1AId,questions}).template;
- const props={config,questions,help:{},workedExampleAvailable:false,tutor:false,answered:7,coreCount:8,firstUnansweredId:'q8',showSuggested:true,completed:false,canComplete:false,hasNext:true,onSuggested:()=>{},onComplete:async()=>{},onNext:()=>{}};
+ const props={config,questions,help:{},workedExampleAvailable:false,tutor:false,answered:7,coreCount:8,firstUnansweredId:'q8',completed:false,canComplete:false,hasNext:true,onComplete:async()=>{},onNext:()=>{}};
  const children=questions.map((q,i)=>React.createElement('div',{key:q.id},`QUESTION-${i+1}-END`));
  const html=renderToStaticMarkup(React.createElement(Template,props,children));
- assert.equal((html.match(/QUESTION-\d+-END/g)||[]).length,21);assert(html.indexOf('QUESTION-8-END')<html.indexOf('Mark complete'));assert(html.indexOf('Mark complete')<html.indexOf('SUGGESTED PRACTICE'));assert(html.indexOf('SUGGESTED PRACTICE')<html.indexOf('QUESTION-9-END'));assert(html.includes('7/8 core questions answered'));assert(html.includes('<button disabled="">Mark complete</button>'));
- const legacy=renderToStaticMarkup(React.createElement(Template,{...props,config:undefined},children));assert(!legacy.includes('CORE QUESTIONS'));assert(!legacy.includes('What are you stuck on?'));assert(legacy.includes('Hide extra practice'));
+  assert(html.indexOf('QUESTION-1-END')<html.indexOf('Mark complete'));
+ const legacy=renderToStaticMarkup(React.createElement(Template,{...props,config:undefined},children));assert(!legacy.includes('CORE QUESTIONS'));assert(!legacy.includes('What are you stuck on?'));assert(legacy.includes('Next question'));
 });
 
 test('generic lesson/editor retain guided tasks and keep common mistakes separate',()=>{
@@ -257,4 +257,17 @@ test('import routines do not delete questions or rewrite attempts to deduplicate
  assert(!page.includes('void addPilotPractice('));
  const coreExpression=page.match(/const coreAnsweredCount=(.*);/)[1];const count=new Function('lesson','db','attemptRecords','userId','answers','shortAnswers','return '+coreExpression);
  const lesson={questions:questions.map(q=>({id:q.id}))},attempts=questions.slice(0,7).map(q=>({student_id:'student',question_id:q.id,is_correct:false}));attempts.push(attempts[0],{student_id:'other',question_id:'q8'},{student_id:'student',question_id:'q9'});assert.equal(count(lesson,true,attempts,'student',{},{}),7);attempts.push({student_id:'student',question_id:'q8'});assert.equal(count(lesson,true,attempts,'student',{},{}),8);assert(page.includes('coreAnsweredCount===coreQuestionCount'));
+});
+
+test('student practice starts with a single question and has bounded question navigation',()=>{
+ const Template=load('app/LessonPracticeTemplate.tsx').default;
+ const props={questions:[{id:'a'},{id:'b'}],help:{},workedExampleAvailable:false,tutor:false,answered:0,coreCount:2,completed:false,canComplete:false,hasNext:false,onComplete:async()=>{},onNext:()=>{}};
+ const children=['FIRST-QUESTION','SECOND-QUESTION'].map(text=>React.createElement('div',{key:text},text));
+ const html=renderToStaticMarkup(React.createElement(Template,props,children));
+ assert(html.includes('Question 1 of 2'));
+ assert(html.includes('FIRST-QUESTION'));
+ assert(!html.includes('SECOND-QUESTION'));
+ assert(html.includes('disabled=""'));
+ assert(html.includes('Previous question'));
+ assert(html.includes('Next question'));
 });
