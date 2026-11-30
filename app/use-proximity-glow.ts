@@ -4,8 +4,8 @@ const glowReach = 72;
 const glowMedia = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 
 export function useProximityGlow(enabled: boolean) {
- return useCallback((dashboard: HTMLDivElement | null) => {
-  if (!enabled || !dashboard) return;
+ return useCallback((surface: HTMLElement | null) => {
+  if (!enabled || !surface) return;
 
   const media = window.matchMedia(glowMedia);
   let listeners: AbortController | undefined;
@@ -18,7 +18,7 @@ export function useProximityGlow(enabled: boolean) {
    if (!pointer) return;
    const nearby: {card: HTMLElement; x: number; y: number; opacity: number}[] = [];
    // Read all bounds before changing any styles, once per animation frame.
-   for (const card of dashboard.querySelectorAll<HTMLElement>("[data-proximity-glow]")) {
+   for (const card of surface.querySelectorAll<HTMLElement>("[data-proximity-glow]")) {
     const bounds = card.getBoundingClientRect();
     const dx = Math.max(bounds.left - pointer.x, pointer.x - bounds.right, 0);
     const dy = Math.max(bounds.top - pointer.y, pointer.y - bounds.bottom, 0);
@@ -83,7 +83,7 @@ export function useProximityGlow(enabled: boolean) {
    media.removeEventListener("change", updateListeners);
    listeners?.abort();
    clear();
-   for (const card of dashboard.querySelectorAll<HTMLElement>("[data-proximity-glow]")) {
+   for (const card of surface.querySelectorAll<HTMLElement>("[data-proximity-glow]")) {
     card.style.removeProperty("--glow-x");
     card.style.removeProperty("--glow-y");
    }
