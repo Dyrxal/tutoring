@@ -199,7 +199,7 @@ test('template renders a question card, local progress and the nearby completion
  const children=questions.map((q,i)=>React.createElement('div',{key:q.id},`QUESTION-${i+1}-END`));
  const html=renderToStaticMarkup(React.createElement(Template,props,children));
   assert(html.indexOf('QUESTION-1-END')<html.indexOf('Mark complete'));
- const legacy=renderToStaticMarkup(React.createElement(Template,{...props,config:undefined},children));assert(!legacy.includes('CORE QUESTIONS'));assert(!legacy.includes('What are you stuck on?'));assert(legacy.includes('Next question'));
+ const legacy=renderToStaticMarkup(React.createElement(Template,{...props,config:undefined},children));assert(!legacy.includes('CORE QUESTIONS'));assert(!legacy.includes('What are you stuck on?'));assert(legacy.includes('Jump to question'));
 });
 
 test('generic lesson/editor retain guided tasks and keep common mistakes separate',()=>{
@@ -259,15 +259,16 @@ test('import routines do not delete questions or rewrite attempts to deduplicate
  const lesson={questions:questions.map(q=>({id:q.id}))},attempts=questions.slice(0,7).map(q=>({student_id:'student',question_id:q.id,is_correct:false}));attempts.push(attempts[0],{student_id:'other',question_id:'q8'},{student_id:'student',question_id:'q9'});assert.equal(count(lesson,true,attempts,'student',{},{}),7);attempts.push({student_id:'student',question_id:'q8'});assert.equal(count(lesson,true,attempts,'student',{},{}),8);assert(page.includes('coreAnsweredCount===coreQuestionCount'));
 });
 
-test('student practice starts with a single question and has bounded question navigation',()=>{
+test('student practice starts with one card and exposes core and suggested question buttons',()=>{
  const Template=load('app/LessonPracticeTemplate.tsx').default;
- const props={questions:[{id:'a'},{id:'b'}],help:{},workedExampleAvailable:false,tutor:false,answered:0,coreCount:2,completed:false,canComplete:false,hasNext:false,onComplete:async()=>{},onNext:()=>{}};
+ const props={questions:[{id:'a'},{id:'b'}],help:{},workedExampleAvailable:false,tutor:false,answered:0,coreCount:1,completed:false,canComplete:false,hasNext:false,onComplete:async()=>{},onNext:()=>{}};
  const children=['FIRST-QUESTION','SECOND-QUESTION'].map(text=>React.createElement('div',{key:text},text));
  const html=renderToStaticMarkup(React.createElement(Template,props,children));
  assert(html.includes('Question 1 of 2'));
  assert(html.includes('FIRST-QUESTION'));
  assert(!html.includes('SECOND-QUESTION'));
- assert(html.includes('disabled=""'));
- assert(html.includes('Previous question'));
- assert(html.includes('Next question'));
+ assert(html.includes('aria-label="Question 1, core" aria-current="step"'));
+ assert(html.includes('aria-label="Question 2, suggested"'));
+ assert(html.includes('Core questions'));
+ assert(html.includes('Suggested questions'));
 });
