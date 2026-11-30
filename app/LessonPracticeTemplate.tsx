@@ -1,7 +1,5 @@
 "use client";
 import {Children,useState,type ReactNode} from "react";
-import {ChevronLeft,ChevronRight} from "lucide-react";
-import {Button} from "@/components/ui/button";
 import PracticeGroups from "./PracticeGroups";
 import CoreCompletion from "./CoreCompletion";
 import LessonHelpMenu,{openHelpTarget} from "./LessonHelpMenu";
@@ -38,13 +36,18 @@ export default function LessonPracticeTemplate({config,questions,help,workedExam
   {enabled&&firstUnanswered>=0&&<button type="button" className="core-resume-link" onClick={()=>select(firstUnanswered,`practice-question-${firstUnansweredId}`)}>Continue with first unanswered core question</button>}
   <section className="question-deck" aria-label="Practice questions">
    <header className="question-deck-header">
-    <div className="question-deck-position" role="status" aria-atomic="true">
-     <strong>Question {current+1} of {cards.length}</strong>
-     <span>{optional?"Suggested practice · Optional":enabled?"Core practice":null}</span>
-    </div>
-    <div className="question-deck-nav">
-     <Button type="button" variant="outline" disabled={current<=0} onClick={()=>select(current-1)}><ChevronLeft size={16}/> Previous question</Button>
-     <Button type="button" variant="outline" disabled={current>=cards.length-1} onClick={()=>select(current+1)}>Next question <ChevronRight size={16}/></Button>
+    <p className="sr-only" role="status" aria-atomic="true">Question {current+1} of {cards.length} · {optional?"Suggested":"Core"}</p>
+    <nav className="question-deck-nav" aria-label="Jump to question">
+     {cards.map((_,position)=>{
+      const kind=position<coreCount?"core":"suggested";
+      return <button type="button" data-kind={kind} key={questions[position]?.id??position}
+       aria-label={`Question ${position+1}, ${kind}`} aria-current={current===position?"step":undefined}
+       onClick={()=>select(position)}>{position+1}</button>;
+     })}
+    </nav>
+    <div className="question-deck-key">
+     <span data-kind="core"><i aria-hidden="true"/>Core questions</span>
+     {suggest&&<span data-kind="suggested"><i aria-hidden="true"/>Suggested questions</span>}
     </div>
    </header>
    {enabled&&<p className="core-local-progress">{answered}/{coreCount} core questions answered</p>}
