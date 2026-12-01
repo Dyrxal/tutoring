@@ -14,12 +14,12 @@ export function openHelpTarget(id:string){
  return true;
 }
 
-export default function LessonHelpMenu({choices}:{choices:HelpChoice[]}){
+export default function LessonHelpMenu({choices,onOpen=openHelpTarget}:{choices:HelpChoice[];onOpen?:(target:string)=>boolean}){
  const [message,setMessage]=useState("");
  const missing=choices.filter(choice=>!choice.target).map(choice=>choice.label);
  return <nav className="lesson-help-menu" aria-label="Find a worked example">
   <p>What are you stuck on?</p>
-  <div>{choices.map(({label,target},i)=><Button key={i} variant="outline" disabled={!target} onClick={()=>{setMessage(openHelpTarget(target!)?"":"This example is unavailable. Your tutor can check the lesson help.")}}>{label}</Button>)}</div>
+  <div>{choices.map(({label,target},i)=><Button key={i} variant="outline" disabled={!target} onClick={()=>{setMessage(onOpen(target!)?"":"This example is unavailable. Your tutor can check the lesson help.")}}>{label}</Button>)}</div>
   {missing.length>0&&<p className="help-unavailable">No suitable existing example available for: {missing.join(", ")}. Ask your tutor.</p>}
   {message&&<p className="help-unavailable" role="status">{message}</p>}
  </nav>;

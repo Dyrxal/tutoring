@@ -1,25 +1,64 @@
 "use client";
-import type {ReactNode} from "react";
-import {Button} from "@/components/ui/button";
+import {Children,useId,useState,type ReactNode} from "react";
+import {ChevronUp} from "lucide-react";
 import PracticeGroups from "./PracticeGroups";
 import CoreCompletion from "./CoreCompletion";
-import LessonHelpMenu from "./LessonHelpMenu";
+import LessonHelpMenu,{openHelpTarget} from "./LessonHelpMenu";
 import {configuredHelpChoices,type LessonTemplateConfig,type PracticeHelp} from "./lesson-template";
 
-type Props={config?:LessonTemplateConfig;questions:{id:string}[];help:Record<string,PracticeHelp>;workedExampleAvailable:boolean;tutor:boolean;answered:number;coreCount:number;firstUnansweredId?:string;showSuggested:boolean;completed:boolean;canComplete:boolean;hasNext:boolean;onSuggested:(show:boolean)=>void;onComplete:()=>Promise<void>;onNext:()=>void;children:ReactNode};
-export default function LessonPracticeTemplate({config,questions,help,workedExampleAvailable,tutor,answered,coreCount,firstUnansweredId,showSuggested,completed,canComplete,hasNext,onSuggested,onComplete,onNext,children}:Props){
+type Props={config?:LessonTemplateConfig;questions:{id:string}[];help:Record<string,PracticeHelp>;workedExampleAvailable:boolean;tutor:boolean;answered:number;coreCount:number;firstUnansweredId?:string;completed:boolean;canComplete:boolean;hasNext:boolean;onComplete:()=>Promise<void>;onNext:()=>void;children:ReactNode};
+export default function LessonPracticeTemplate({config,questions,help,workedExampleAvailable,tutor,answered,coreCount,firstUnansweredId,completed,canComplete,hasNext,onComplete,onNext,children}:Props){
  const enabled=config?.version===1&&config.enabled!==false;
- const suggestedCount=Math.max(0,questions.length-8);
- const jump=(id:string)=>{const target=document.getElementById(id);target?.scrollIntoView({block:"start"});target?.focus({preventScroll:true})};
- const continuePractising=()=>{onSuggested(true);requestAnimationFrame(()=>jump("suggested-practice"))};
- const oldFooter=!tutor&&suggestedCount>0?<div className="more-practice"><p>{showSuggested?"Keep practising or move to the next lesson when ready.":"Need more practice? Try more varied questions at your own pace."}</p><Button variant="outline" onClick={()=>onSuggested(!showSuggested)}>{showSuggested?"Hide extra practice":`Practise more · ${suggestedCount} questions`}</Button></div>:null;
+ const choices=enabled?configuredHelpChoices(config,questions.slice(0,8).map(q=>q.id),help,workedExampleAvailable):[];
+ const cards=Children.toArray(children);
+ const [index,setIndex]=useState(0);
+ const [visited,setVisited]=useState(()=>new Set([0]));
+ const [navigatorOpen,setNavigatorOpen]=useState(true);
+ const navigatorId=useId();
+ const current=Math.min(index,cards.length-1);
+ const firstUnanswered=questions.findIndex(q=>q.id===firstUnansweredId);
+ function select(next:number,target?:string){
+  if(next<0||next>=cards.length)return;
+  setIndex(next);
+  setVisited(previous=>previous.has(next)?previous:new Set([...previous,next]));
+  if(target)requestAnimationFrame(()=>openHelpTarget(target));
+ }
+ function jumpToHelp(target:string){
+  const position=questions.findIndex(q=>target===`question-help-${q.id}`);
+  if(position<0)return openHelpTarget(target);
+  select(position,target);
+  return true;
+ }
+ const helpMenu=choices.length>0&&<LessonHelpMenu choices={choices} onOpen={tutor?undefined:jumpToHelp}/>;
+ if(tutor)return <>{helpMenu}<PracticeGroups active={enabled}>{children}</PracticeGroups></>;
+ if(!cards.length)return null;
+ const suggest=coreCount<cards.length;
+ const optional=current>=coreCount;
  return <>
-  {enabled&&config.help_links.length>0&&<LessonHelpMenu choices={configuredHelpChoices(config,questions.slice(0,8).map(q=>q.id),help,workedExampleAvailable)}/>}
-  {enabled&&!tutor&&firstUnansweredId&&<button className="core-resume-link" onClick={()=>jump(`practice-question-${firstUnansweredId}`)}>Continue with first unanswered core question</button>}
-  <PracticeGroups active={enabled} suggestedFooter={oldFooter}
-   coreProgress={!tutor&&<p className="core-local-progress" aria-live="polite">{answered}/{coreCount} core questions answered</p>}
-   suggestedControl={!tutor&&suggestedCount>0&&<Button variant="outline" aria-expanded={showSuggested} aria-controls="suggested-question-list" onClick={()=>onSuggested(!showSuggested)}>{showSuggested?"Hide suggested practice":`Show suggested practice · ${suggestedCount}`}</Button>}
-   coreFooter={!tutor&&<CoreCompletion answered={answered} total={coreCount} canComplete={canComplete} completed={completed} hasNext={hasNext} onComplete={onComplete} onPractice={continuePractising} onNext={onNext}/>}
-  >{children}</PracticeGroups>
+  {helpMenu}
+  {enabled&&firstUnanswered>=0&&<button type="button" className="core-resume-link" onClick={()=>select(firstUnanswered,`practice-question-${firstUnansweredId}`)}>Continue with first unanswered core question</button>}
+  <section className="question-deck" aria-label="Practice questions">
+   <header className="question-deck-header">
+    <p className="sr-only" role="status" aria-atomic="true">Question {current+1} of {cards.length} · {optional?"Suggested":"Core"}</p>
+    <div id={navigatorId} className="question-deck-navigator" data-open={navigatorOpen} aria-hidden={!navigatorOpen} inert={!navigatorOpen}>
+    <nav className="question-deck-nav" aria-label="Jump to question">
+     {cards.map((_,position)=>{
+      const kind=position<coreCount?"core":"suggested";
+      return <button type="button" data-kind={kind} key={questions[position]?.id??position}
+       aria-label={`Question ${position+1}, ${kind}`} aria-current={current===position?"step":undefined}
+       onClick={()=>select(position)}><span aria-hidden="true">{position+1}</span></button>;
+     })}
+    </nav>
+    </div>
+    <button type="button" className="question-deck-toggle" aria-expanded={navigatorOpen} aria-controls={navigatorId}
+     aria-label={navigatorOpen?"Collapse question navigator":"Expand question navigator"}
+     title={navigatorOpen?"Collapse question navigator":"Expand question navigator"}
+     onClick={()=>setNavigatorOpen(open=>!open)}><ChevronUp size={17}/></button>
+   </header>
+   {enabled&&<p className="core-local-progress">{answered}/{coreCount} core questions answered</p>}
+   {cards.map((card,position)=>(position===current||visited.has(position))&&
+    <div className="question-deck-card" key={questions[position]?.id??position} hidden={position!==current}>{card}</div>)}
+  </section>
+  {enabled&&<CoreCompletion answered={answered} total={coreCount} canComplete={canComplete} completed={completed} hasNext={hasNext} onComplete={onComplete} onPractice={suggest?()=>select(coreCount,`practice-question-${questions[coreCount].id}`):undefined} onNext={onNext}/>}
  </>;
 }
