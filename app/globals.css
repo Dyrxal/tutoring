@@ -925,6 +925,7 @@
 .question-whiteboard canvas{
  display:block;
  max-width:none;
+ min-height:100%;
  height:auto;
  border-radius:7px;
  background:#f8fbff radial-gradient(circle,#b8cadd 1px,transparent 1px) 0 0/16px 16px;
