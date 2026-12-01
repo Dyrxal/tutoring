@@ -891,3 +891,30 @@
  .sidebar:has(>.sidebar-collapse) .side-foot > div{transition:opacity 150ms ease}
  .shell:has(.sidebar-collapse) .content:has(.lesson-layout){transition:max-width var(--sidebar-transition)}
 }
+
+.question-whiteboard{
+ margin:16px 0;
+ border:1px solid var(--border);
+ border-radius:9px;
+ background:var(--card);
+}
+.question-whiteboard summary{
+ padding:10px 12px;
+ cursor:pointer;
+ font-size:14px;
+ font-weight:650;
+ color:var(--primary);
+}
+.question-whiteboard summary svg{display:inline-block;vertical-align:-3px;margin-left:4px}
+.question-whiteboard summary:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:7px}
+.question-whiteboard-body{display:grid;gap:10px;padding:0 12px 12px}
+.question-whiteboard-tools{display:flex;flex-wrap:wrap;gap:8px}
+.question-whiteboard canvas{
+ display:block;
+ width:100%;
+ height:auto;
+ border-radius:7px;
+ background:#f8fbff radial-gradient(circle,#b8cadd 1px,transparent 1px) 0 0/16px 16px;
+ touch-action:none;
+ cursor:crosshair;
+}
