@@ -861,7 +861,7 @@
  }
  .sidebar-collapse:hover{background:var(--sidebar-accent);color:var(--sidebar-accent-foreground)}
  .sidebar-collapse:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
- .sidebar:has(>.sidebar-collapse) .student-nav{grid-template-columns:minmax(0,1fr)}
+ .sidebar:has(>.sidebar-collapse) :is(.student-nav,.announcements-nav){grid-template-columns:minmax(0,1fr)}
  .sidebar:has(>.sidebar-collapse) :is(.student-nav,.announcements-nav) button svg{flex:none}
  .sidebar:has(>.sidebar-collapse) :is(.student-nav,.announcements-nav) button span,
  .sidebar:has(>.sidebar-collapse) .side-foot > div{
