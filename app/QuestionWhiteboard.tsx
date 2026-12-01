@@ -1,11 +1,13 @@
 "use client";
 
-import {useRef,useState,type PointerEvent} from "react";
+import {useLayoutEffect,useRef,useState,type PointerEvent} from "react";
 import {Hand,Pencil,Trash2,Undo2} from "lucide-react";
 import {Button} from "@/components/ui/button";
 
 type Point={x:number;y:number};
 type Stroke=Point[];
+const boardWidth=960;
+const boardHeight=420;
 type Gesture=
  | {id:number;mode:"draw";bounds:DOMRect;stroke:Stroke}
  | {id:number;mode:"pan";origin:Point;left:number;top:number};
@@ -32,6 +34,15 @@ function penPoint(event:PointerEvent<HTMLCanvasElement>,bounds:DOMRect):Point{
  };
 }
 
+function repaint(canvas:HTMLCanvasElement,strokes:Stroke[]){
+ const surface=canvas.getContext("2d");
+ if(!surface)return;
+ surface.clearRect(0,0,canvas.width,canvas.height);
+ for(const stroke of strokes){
+  stroke.forEach((point,index)=>drawMark(surface,point,stroke[index-1]));
+ }
+}
+
 export default function QuestionWhiteboard(){
  const canvas=useRef<HTMLCanvasElement>(null);
  const viewport=useRef<HTMLDivElement>(null);
@@ -41,6 +52,14 @@ export default function QuestionWhiteboard(){
  const [hasInk,setHasInk]=useState(false);
  const [zoom,setZoom]=useState(100);
  const [panning,setPanning]=useState(false);
+ // Keep stroke coordinates in board units. Zooming out exposes more of those units.
+ const extent=100/Math.min(zoom,100);
+ const surfaceWidth=Math.round(boardWidth*extent);
+ const surfaceHeight=Math.round(boardHeight*extent);
+
+ useLayoutEffect(()=>{
+  if(canvas.current)repaint(canvas.current,strokes.current);
+ },[mounted,surfaceWidth,surfaceHeight]);
 
  function changeZoom(value:number){
   gesture.current=null;
@@ -89,15 +108,11 @@ export default function QuestionWhiteboard(){
 
  function revise(clear:boolean){
   const element=canvas.current;
-  const surface=element?.getContext("2d");
-  if(!element||!surface)return;
+  if(!element)return;
   gesture.current=null;
   if(clear)strokes.current=[];
   else strokes.current.pop();
-  surface.clearRect(0,0,element.width,element.height);
-  for(const stroke of strokes.current){
-   stroke.forEach((point,index)=>drawMark(surface,point,stroke[index-1]));
-  }
+  repaint(element,strokes.current);
   setHasInk(strokes.current.length>0);
  }
 
@@ -109,13 +124,13 @@ export default function QuestionWhiteboard(){
     <Button type="button" size="sm" variant="outline" onClick={()=>revise(true)} disabled={!hasInk}><Trash2 size={15} aria-hidden="true"/> Clear board</Button>
    </div>
    <div className="whiteboard-zoom-tools">
-    <label>Zoom <input type="range" min={10} max={200} step={10} value={zoom}
+    <label>Zoom <input type="range" min={50} max={200} step={10} value={zoom}
      aria-label="Whiteboard zoom" aria-valuetext={`${zoom}%`} onChange={event=>changeZoom(Number(event.target.value))}/><span aria-hidden="true">{zoom}%</span></label>
     <Button type="button" size="sm" variant="outline" disabled={zoom===100} onClick={()=>changeZoom(100)}>Reset zoom</Button>
     <Button type="button" size="sm" variant="outline" disabled={zoom<=100} aria-pressed={panning} onClick={()=>setPanning(value=>!value)}><Hand size={15} aria-hidden="true"/> Pan</Button>
    </div>
    <div className="question-whiteboard-viewport" ref={viewport} role="region" aria-label="Whiteboard viewport" tabIndex={zoom>100?0:undefined}>
-    <canvas width={960} height={420} ref={canvas} aria-label="Whiteboard drawing area" data-panning={panning} style={{width:`${zoom}%`}}
+    <canvas width={surfaceWidth} height={surfaceHeight} ref={canvas} aria-label="Whiteboard drawing area" data-panning={panning} style={{width:`${Math.max(zoom,100)}%`}}
      onPointerDown={start} onPointerMove={move} onPointerUp={finish}
      onPointerCancel={finish} onLostPointerCapture={finish}>Draw your working here.</canvas>
    </div>
