@@ -111,6 +111,7 @@ const demo:Course[]=[{id:"methods",title:"Mathematical Methods 3/4",description:
  sample("chain","Chain Rule","Differentiate a function inside another function.","Differentiate the outside function, leaving the inside in place, then multiply by the derivative of the inside. If y = [g(x)]ⁿ, then y′ = n[g(x)]ⁿ⁻¹g′(x).","For y = (3x + 1)⁴, differentiate the outside to get 4(3x + 1)³, then multiply by the inside derivative 3. Thus y′ = 12(3x + 1)³.",[{id:"q5",prompt:"Differentiate (2x + 5)³.",options:["3(2x + 5)²","6(2x + 5)²","6(2x + 5)³","2(2x + 5)²"],correct_index:1,explanation:"The outside contributes 3(2x + 5)² and the inside contributes 2."},{id:"q6",prompt:"In y = (x² + 1)⁵, what is the inside function?",options:["x² + 1","5","(x² + 1)⁵","x"],correct_index:0,explanation:"The expression inside the fifth power is x² + 1."}],2)
 ]}]}];
 const lessons=(c:Course)=>c.modules.flatMap(m=>m.lessons);
+const defaultStudentTheme="midnight";
 export default function Home(){
  const pendingSubmissions=useRef(new Set<string>());
  const submissionIds=useRef(new Map<string,string>());
@@ -132,7 +133,7 @@ export default function Home(){
  const courseOutlineAutoOpened=useRef(new Set<string>());
  const chapter4Started=useRef(new Set<string>());
  const chapter5Started=useRef(new Set<string>());
- const [session,setSession]=useState<any>(null),[role,setRole]=useState("student"),[page,setPage]=useState("Dashboard"),[courses,setCourses]=useState<Course[]>(db?[]:demo),[students,setStudents]=useState<any[]>([]),[enrolments,setEnrolments]=useState<any[]>([]),[records,setRecords]=useState<any[]>([]),[attemptRecords,setAttemptRecords]=useState<any[]>([]),[completed,setCompleted]=useState<string[]>([]),[last,setLast]=useState<string|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[shortAnswers,setShortAnswers]=useState<Record<string,{response:string;correct:boolean}>>({}),[courseId,setCourseId]=useState<string|null>(null),[lessonId,setLessonId]=useState<string|null>(null),[expanded,setExpanded]=useState<string|null>("differentiation"),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[signup,setSignup]=useState(false),[signupName,setSignupName]=useState(""),[signupYear,setSignupYear]=useState(""),[signupAvatar,setSignupAvatar]=useState("book"),[message,setMessage]=useState(""),[mobile,setMobile]=useState(false),[viewing,setViewing]=useState<{title:string;path:string}|null>(null),[editingLesson,setEditingLesson]=useState(false),[questionEditor,setQuestionEditor]=useState<string|null>(null),[importing,setImporting]=useState(""),[confirmOldCourseRemoval,setConfirmOldCourseRemoval]=useState(false),[studentTheme,setStudentTheme]=useState<"light"|"midnight"|"light-version">("light");
+ const [session,setSession]=useState<any>(null),[role,setRole]=useState("student"),[page,setPage]=useState("Dashboard"),[courses,setCourses]=useState<Course[]>(db?[]:demo),[students,setStudents]=useState<any[]>([]),[enrolments,setEnrolments]=useState<any[]>([]),[records,setRecords]=useState<any[]>([]),[attemptRecords,setAttemptRecords]=useState<any[]>([]),[completed,setCompleted]=useState<string[]>([]),[last,setLast]=useState<string|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[shortAnswers,setShortAnswers]=useState<Record<string,{response:string;correct:boolean}>>({}),[courseId,setCourseId]=useState<string|null>(null),[lessonId,setLessonId]=useState<string|null>(null),[expanded,setExpanded]=useState<string|null>("differentiation"),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[signup,setSignup]=useState(false),[signupName,setSignupName]=useState(""),[signupYear,setSignupYear]=useState(""),[signupAvatar,setSignupAvatar]=useState("book"),[message,setMessage]=useState(""),[mobile,setMobile]=useState(false),[viewing,setViewing]=useState<{title:string;path:string}|null>(null),[editingLesson,setEditingLesson]=useState(false),[questionEditor,setQuestionEditor]=useState<string|null>(null),[importing,setImporting]=useState(""),[confirmOldCourseRemoval,setConfirmOldCourseRemoval]=useState(false),[studentTheme,setStudentTheme]=useState<"light"|"midnight"|"light-version">(defaultStudentTheme);
  const [recoveryMode,setRecoveryMode]=useState<"request"|"reset"|null>(null),[recoveryEventKey,setRecoveryEventKey]=useState<string|null>(null);
  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
  const [reviewAttemptRecords,setReviewAttemptRecords]=useState<ReviewAttempt[]>([]);
@@ -146,7 +147,17 @@ export default function Home(){
  const studentCatalogueReady=studentContent?.owner===userId;
  const practiceQuestionsReady=!db||isTutor||(studentCatalogueReady&&studentContent?.questionsLoaded===true);
  const themeStorageKey=`notation-theme:${userId}`;
- useEffect(()=>{const frame=window.requestAnimationFrame(()=>{try{const saved=window.localStorage.getItem(themeStorageKey);setStudentTheme(saved==="midnight"||saved==="light-version"?saved:"light")}catch{setStudentTheme("light")}});return()=>window.cancelAnimationFrame(frame)},[themeStorageKey]);
+ useEffect(()=>{
+  const frame=window.requestAnimationFrame(()=>{
+   try{
+    const saved=window.localStorage.getItem(themeStorageKey);
+    setStudentTheme(saved==="light"||saved==="midnight"||saved==="light-version"?saved:defaultStudentTheme);
+   }catch{
+    setStudentTheme(defaultStudentTheme);
+   }
+  });
+  return()=>window.cancelAnimationFrame(frame);
+ },[themeStorageKey]);
  function updateStudentTheme(value:"light"|"midnight"|"light-version"){setStudentTheme(value);try{window.localStorage.setItem(themeStorageKey,value)}catch{setMessage("This browser could not save your appearance preference.")}}
  const activeStudentId=useRef(userId);activeStudentId.current=userId;
  const visible=courses.filter(c=>isTutor||preview||enrolments.some(e=>e.student_id===userId&&e.course_id===c.id));
