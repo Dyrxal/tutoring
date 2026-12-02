@@ -14,7 +14,7 @@ export default function QuestionImage({client,path,alt,tutor,bucket="question-im
  async function run(action:()=>Promise<boolean>){setBusy(true);setError("");try{const ok=await action();if(!ok)setError("Could not save the diagram. Try again.");else setFile(null)}finally{setBusy(false)}}
  const source=bundledDiagram?`/${bundledDiagram}`:imageUrl;
  return <div className="question-visual">
-  {source&&<figure><img src={source} alt={alt||"Question diagram"}/>{alt&&<figcaption>{alt}</figcaption>}</figure>}
+  {source&&<figure><img src={source} alt={alt||"Question diagram"}/>{alt&&!bundledDiagram&&<figcaption>{alt}</figcaption>}</figure>}
   {path&&!source&&!error&&<p className="muted">Opening diagram…</p>}
   {tutor&&<div className="question-image-editor"><label className="upload-label"><ImagePlus size={16}/>{path?"Replace diagram":"Add diagram"}<input type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>
    {(file||path)&&<><label className="image-alt-label">Describe the diagram for students using a screen reader<input value={description} maxLength={240} placeholder="e.g. Right triangle with sides 3 cm and 4 cm" onChange={e=>setDescription(e.target.value)}/></label><div className="image-actions">{file&&onUpload&&<Button disabled={busy||!description.trim()} onClick={()=>run(()=>onUpload(file,description.trim()))}>{busy?"Saving…":"Upload diagram"}</Button>}{path&&!file&&description.trim()!==alt&&onAlt&&<Button disabled={busy||!description.trim()} variant="outline" onClick={()=>run(()=>onAlt(description.trim()))}>Save description</Button>}{path&&onRemove&&<Button disabled={busy} variant="outline" onClick={()=>run(onRemove)}>Remove diagram</Button>}</div></>}
