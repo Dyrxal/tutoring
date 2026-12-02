@@ -12,6 +12,10 @@ export type TaskSelection={id:string;lesson_id:string;sort_order:number;question
 export function practiceTasks(courses:TaskCourse[]):LessonTask[]{
  return courses.flatMap(course=>[...course.modules].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).flatMap(chapter=>[...chapter.lessons].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).filter(lesson=>lesson.questions.length>0).map(lesson=>({course,chapter,lesson}))));
 }
+export function availableHomeworkTopics(courses:TaskCourse[],completed:string[],assigned:ReadonlySet<string>,studentId:string,attempts:TaskAttempt[]):LessonTask[]{
+ const done=new Set(completed);
+ return practiceTasks(courses).filter(({lesson})=>!done.has(lesson.id)&&!assigned.has(lesson.id)&&!questionRequirement(lesson,"all",studentId,attempts).completed);
+}
 export function automaticNextTask(courses:TaskCourse[],completed:string[],lastLessonId?:string|null):LessonTask|undefined{
  const tasks=practiceTasks(courses),done=new Set(completed),preferred=courses.find(course=>course.modules.some(chapter=>chapter.lessons.some(lesson=>lesson.id===lastLessonId)))?.id;
  // Resume the last-used course, taking its first unfinished practice lesson in order.
