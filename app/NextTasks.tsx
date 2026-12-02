@@ -78,9 +78,15 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
   return lesson&&questionRequirement(lesson,"core",studentId,attempts).completed?"all":"core";
  }
  function changeSelection(ids:string[]){pending.current=null;setSelected(ids);setNotice("")}
- async function save(){if(!client||lock.current||!selected.length)return;lock.current=true;setSaving(true);setError("");setNotice("");const generation=revision.current;
-  const selection=pending.current?.filter(task=>availableIds.has(task.lesson_id))||(pending.current=selected.map((lesson_id,sort_order)=>({id:crypto.randomUUID(),lesson_id,sort_order,question_scope:selectedScope(lesson_id),due_date:dueDate||null})));
-  try{const saved=await addExtraTasks(client,tutorId,studentId,selection);if(!alive.current||revision.current!==generation)return;setRows(v=>mergeExtraTasks(v,saved));pending.current=null;setSelected([]);setQuestionScopes({});setNotice("Extra subchapters saved. They will appear on the student’s dashboard.")}
+ async function save(remainingLessonId?:string){
+  if(!client||lock.current)return;
+  const targetIds=remainingLessonId?[remainingLessonId]:selected;
+  const selection=(pending.current??targetIds.map((lesson_id,sort_order)=>({
+   id:crypto.randomUUID(),lesson_id,sort_order,question_scope:remainingLessonId?"all" as const:selectedScope(lesson_id),due_date:dueDate||null
+  }))).filter(task=>availableIds.has(task.lesson_id));
+  if(!selection.length)return;
+  pending.current=selection;lock.current=true;setSaving(true);setError("");setNotice("");const generation=revision.current;
+  try{const saved=await addExtraTasks(client,tutorId,studentId,selection);if(!alive.current||revision.current!==generation)return;setRows(v=>mergeExtraTasks(v,saved));pending.current=null;setSelected(ids=>ids.filter(id=>!selection.some(task=>task.lesson_id===id)));setNotice("Extra subchapters saved. They will appear on the student’s dashboard.")}
   catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}finally{lock.current=false;if(alive.current&&revision.current===generation)setSaving(false)}
  }
  async function remove(id:string){if(!client||lock.current)return;lock.current=true;setSaving(true);setError("");setNotice("");const generation=revision.current;
@@ -96,11 +102,16 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
     <summary><ChevronRight size={16} aria-hidden="true"/><span className="task-chapter-title"><strong>{chapter.title}</strong><small>{course.title}</small></span><span className="task-chapter-count">{tasks.filter(task=>selected.includes(task.lesson.id)).length} of {tasks.length} selected</span></summary>
     <div className="task-chapter-options">{tasks.map(task=>{
     const chosen=selected.includes(task.lesson.id);
+    const {answeredCount,requiredCount}=questionRequirement(task.lesson,"all",studentId,attempts);
     const coreAnswered=questionRequirement(task.lesson,"core",studentId,attempts).completed;
     const scope=selectedScope(task.lesson.id);
     const scopeId=`task-scope-${studentId}-${task.lesson.id}`;
     return <div className="task-option-group" key={task.lesson.id}>
      <label className="task-option"><input type="checkbox" checked={chosen} onChange={event=>changeSelection(event.target.checked?[...selected,task.lesson.id]:selected.filter(id=>id!==task.lesson.id))}/><span><strong>{task.lesson.title}</strong></span></label>
+     {answeredCount>0&&answeredCount<requiredCount&&<div className="task-requirement">
+      <span className="muted">{requiredCount-answeredCount} questions remaining</span>
+      <Button type="button" variant="outline" disabled={!client||!!pending.current} onClick={()=>void save(task.lesson.id)}>Assign remaining questions</Button>
+     </div>}
      {chosen&&<div className="task-requirement">
       <label htmlFor={scopeId}>Questions to complete</label>
       <select id={scopeId} value={scope} disabled={saving||!!pending.current} onChange={event=>{pending.current=null;setQuestionScopes(values=>({...values,[task.lesson.id]:event.target.value as QuestionScope}));setNotice("")}}>
@@ -110,7 +121,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
      </div>}
     </div>;
    })}</div></details>)}</>:<p className="muted">No unassigned, unfinished practice subchapters match these filters.</p>}</fieldset>
-   <div className="next-task-row"><span className="muted">{selected.length} selected across all filters</span><Button disabled={!client||saving||!selected.length} onClick={save}><Plus size={16}/>{saving?"Saving…":error&&pending.current?"Retry saving":"Add selected subchapters"}</Button></div>
+   <div className="next-task-row"><span className="muted">{selected.length} selected across all filters</span><Button disabled={!client||saving||(!selected.length&&!pending.current)} onClick={()=>void save()}><Plus size={16}/>{saving?"Saving…":error&&pending.current?"Retry saving":"Add selected subchapters"}</Button></div>
   </>}
   {error&&<div className="report-error" role="alert"><p>{error}</p>{error.includes("one-time database setup")&&<a href="/setup/20261012_next_tasks.sql" download>Download next-task setup SQL</a>}<Button variant="outline" disabled={saving} onClick={()=>pending.current?void save():void reload()}>{pending.current?"Retry saving":"Reload tasks"}</Button></div>}{notice&&<p className="task-success" role="status">{notice}</p>}
  </div>;
