@@ -965,3 +965,22 @@
  font-weight:400;
 }
 .announcement-form textarea{resize:vertical}
+
+.practice-calculator-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: 10px;
+  padding: 3px 7px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.practice-calculator-label svg {
+  flex: none;
+}
