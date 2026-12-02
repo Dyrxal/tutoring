@@ -1,6 +1,7 @@
 "use client";
 import {Children,useId,useState,type ReactNode} from "react";
-import {ChevronUp} from "lucide-react";
+import {ChevronRight,ChevronUp} from "lucide-react";
+import {Button} from "@/components/ui/button";
 import PracticeGroups from "./PracticeGroups";
 import CoreCompletion from "./CoreCompletion";
 import LessonHelpMenu,{openHelpTarget} from "./LessonHelpMenu";
@@ -58,6 +59,11 @@ export default function LessonPracticeTemplate({config,questions,help,workedExam
    {enabled&&<p className="core-local-progress">{answered}/{coreCount} core questions answered</p>}
    {cards.map((card,position)=>(position===current||visited.has(position))&&
     <div className="question-deck-card" key={questions[position]?.id??position} hidden={position!==current}>{card}</div>)}
+   {current+1<cards.length&&<footer className="question-deck-footer">
+    <Button type="button" variant="outline" onClick={()=>select(current+1,`practice-question-${questions[current+1]?.id}`)}>
+     Next question <ChevronRight aria-hidden="true"/>
+    </Button>
+   </footer>}
   </section>
   {enabled&&<CoreCompletion answered={answered} total={coreCount} canComplete={canComplete} completed={completed} hasNext={hasNext} onComplete={onComplete} onPractice={suggest?()=>select(coreCount,`practice-question-${questions[coreCount].id}`):undefined} onNext={onNext}/>}
  </>;

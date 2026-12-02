@@ -274,3 +274,17 @@ test('student practice starts with one card and exposes core and suggested quest
  assert(html.includes('aria-label="Collapse question navigator"'));
  assert(html.includes('aria-expanded="true"'));
 });
+
+test('student practice offers Next question only when another question is available',()=>{
+ const Template=load('app/LessonPracticeTemplate.tsx').default;
+ const render=(count,tutor=false)=>{
+  const questions=Array.from({length:count},(_,i)=>({id:String(i)}));
+  return renderToStaticMarkup(React.createElement(Template,{
+   questions,help:{},workedExampleAvailable:false,tutor,answered:0,coreCount:1,
+   completed:false,canComplete:false,hasNext:false,onComplete:async()=>{},onNext:()=>{}
+  },questions.map(q=>React.createElement('div',{key:q.id},'Practice prompt'))));
+ };
+ assert.match(render(2),/<button[^>]*>Next question/);
+ assert.doesNotMatch(render(1),/Next question/);
+ assert.doesNotMatch(render(2,true),/Next question/);
+});
