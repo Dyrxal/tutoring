@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {ChevronRight,Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,mergeExtraTasks,questionRequirement,requirementLabel,taskDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
+import {availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,mergeExtraTasks,questionRequirement,requirementLabel,taskDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
 
 type Shared={client:SupabaseClient|null;studentId:string;courses:TaskCourse[];completed:string[];lastLessonId?:string|null;attempts?:TaskAttempt[];progressReady?:boolean;timezone?:string};
 function useExtraTasks(client:SupabaseClient|null,studentId:string,actorId:string){
@@ -68,8 +68,9 @@ export function TutorStudentTasks(props:Shared&{tutorId:string}){
  return <div className="tutor-student-tasks"><div className="next-task-row"><div><strong>Next task</strong><p className="muted">{automatic?.lesson.title||(practiceTasks(props.courses).length?"All practice subchapters completed":props.courses.length?"Add practice questions to start":"Enrol in a course to start")}</p></div><Button variant="outline" aria-expanded={open} aria-controls={`student-tasks-${props.studentId}`} onClick={()=>setOpen(!open)}>{open?"Close tasks":"Manage extra tasks"}</Button></div>{open&&<TutorExtraTaskEditor {...props}/>}</div>;
 }
 function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLessonId,attempts=[],timezone="Australia/Sydney"}:Shared&{tutorId:string}){
- const {rows,setRows,error,setError,loading,alive,revision,reload}=useExtraTasks(client,studentId,tutorId),[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selected,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
- const automatic=automaticNextTask(courses,completed,lastLessonId),items=extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,attempts),assigned=new Set(items.map(item=>item.task.lesson.id)),available=practiceTasks(courses).filter(task=>!questionRequirement(task.lesson,"all",studentId,attempts).completed&&!assigned.has(task.lesson.id)),shown=available.filter(task=>(!courseId||task.course.id===courseId)&&(!chapterId||task.chapter.id===chapterId)),chapters=courses.filter(course=>!courseId||course.id===courseId).flatMap(course=>course.modules.map(chapter=>({course,chapter}))),active=items.filter(item=>!item.completed),finished=items.filter(item=>item.completed);
+ const {rows,setRows,error,setError,loading,alive,revision,reload}=useExtraTasks(client,studentId,tutorId),[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
+ const automatic=automaticNextTask(courses,completed,lastLessonId),items=extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,attempts),assigned=new Set(items.map(item=>item.task.lesson.id)),available=availableHomeworkTopics(courses,completed,assigned,studentId,attempts),shown=available.filter(task=>(!courseId||task.course.id===courseId)&&(!chapterId||task.chapter.id===chapterId)),chapters=courses.filter(course=>!courseId||course.id===courseId).flatMap(course=>course.modules.map(chapter=>({course,chapter}))),active=items.filter(item=>!item.completed),finished=items.filter(item=>item.completed);
+ const availableIds=new Set(available.map(task=>task.lesson.id)),selected=selectedIds.filter(id=>availableIds.has(id));
  const chapterGroups=chapters.map(({course,chapter})=>({course,chapter,tasks:shown.filter(task=>task.course.id===course.id&&task.chapter.id===chapter.id)})).filter(group=>group.tasks.length>0);
  function selectedScope(lessonId:string):QuestionScope{
   if(questionScopes[lessonId])return questionScopes[lessonId];
@@ -78,7 +79,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
  }
  function changeSelection(ids:string[]){pending.current=null;setSelected(ids);setNotice("")}
  async function save(){if(!client||lock.current||!selected.length)return;lock.current=true;setSaving(true);setError("");setNotice("");const generation=revision.current;
-  const selection=pending.current||(pending.current=selected.map((lesson_id,sort_order)=>({id:crypto.randomUUID(),lesson_id,sort_order,question_scope:selectedScope(lesson_id),due_date:dueDate||null})));
+  const selection=pending.current?.filter(task=>availableIds.has(task.lesson_id))||(pending.current=selected.map((lesson_id,sort_order)=>({id:crypto.randomUUID(),lesson_id,sort_order,question_scope:selectedScope(lesson_id),due_date:dueDate||null})));
   try{const saved=await addExtraTasks(client,tutorId,studentId,selection);if(!alive.current||revision.current!==generation)return;setRows(v=>mergeExtraTasks(v,saved));pending.current=null;setSelected([]);setQuestionScopes({});setNotice("Extra subchapters saved. They will appear on the student’s dashboard.")}
   catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}finally{lock.current=false;if(alive.current&&revision.current===generation)setSaving(false)}
  }

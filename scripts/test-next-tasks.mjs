@@ -79,3 +79,10 @@ test('saving question requirements rejects an older backend that silently ignore
  const client={rpc:async()=>({data:[extra('new','a')],error:null})};
  await assert.rejects(api.addExtraTasks(client,'t','s',items),/requirements were not confirmed/);
 });
+
+test('homework choices exclude completed topics even when optional questions remain',()=>{
+ const attempts=courses[0].modules[0].lessons[0].questions.map(q=>({student_id:'s',question_id:q.id}));
+ const available=api.availableHomeworkTopics(courses,['a'],new Set(['b']),'s',attempts);
+ assert.deepEqual(Array.from(available,task=>task.lesson.id),['d','e']);
+ assert.deepEqual(Array.from(api.availableHomeworkTopics(courses,[],new Set(),'other',attempts),task=>task.lesson.id),['a','b','c','d','e']);
+});
