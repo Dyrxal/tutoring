@@ -177,21 +177,18 @@ export default function Home(){
  // then fall back to historical titles while setup is still in progress.
  const textbookCourse=courses.find(c=>c.modules.some(m=>m.title===textbookChapters[0].title&&m.lessons.some(l=>l.title==="1A Integer operations")))||courses.find(c=>c.title===textbookCourseTitle||c.title==="Year 9 Mathematics · Textbook sequence");
  const lightVersionActive=!isTutor&&studentTheme==="light-version"&&(["Dashboard","Course","Progress","Account","Announcements"].includes(page)||(page==="Lesson"&&course?.id===textbookCourse?.id&&lesson?.title==="1A Integer operations"));
- const renderedStudentTheme=isTutor?"light":studentTheme==="midnight"?"midnight":lightVersionActive?"light-version":"light";
- // Scope the editorial dark-page design to the three intended pilot destinations.
- const tutorOverviewDarkPilot=isTutor&&page==="Dashboard";
+ const renderedTheme=isTutor?"light":studentTheme==="midnight"?"midnight":lightVersionActive?"light-version":"light";
  const studentDashboardHome=!isTutor&&page==="Dashboard";
  const studentDashboardDarkPilot=studentDashboardHome&&studentTheme==="midnight";
- const studentGlowEnabled=renderedStudentTheme==="midnight"&&(studentDashboardHome||page==="Progress"||page==="Account");
+ const studentGlowEnabled=renderedTheme==="midnight"&&(studentDashboardHome||page==="Progress"||page==="Account");
  const studentGlowRef=useProximityGlow(studentGlowEnabled);
  const year9CourseDarkPilot=!isTutor&&studentTheme==="midnight"&&page==="Course"&&course?.id===textbookCourse?.id;
  const year9LessonDarkPilot=!isTutor&&studentTheme==="midnight"&&page==="Lesson"&&course?.id===textbookCourse?.id&&lesson?.title==="1A Integer operations";
  const year9ChapterLessonOutlineDark=!isTutor&&studentTheme==="midnight"&&page==="Lesson"&&course?.id===textbookCourse?.id;
  const midnightStudentBrandPilot=!isTutor&&studentTheme==="midnight"&&(studentDashboardHome||year9CourseDarkPilot||year9LessonDarkPilot);
- const renderedTheme=tutorOverviewDarkPilot?"midnight":renderedStudentTheme;
  const lightAccountPilot=lightVersionActive&&page==="Account";
  const lightProgressPilot=lightVersionActive&&page==="Progress";
- const pilotShellClass=["shell",!isTutor&&sidebarCollapsed&&"student-sidebar-collapsed",tutorOverviewDarkPilot&&"tutor-overview-dark-pilot",studentDashboardHome&&"student-dashboard-home",studentDashboardDarkPilot&&"student-dashboard-dark-pilot",year9CourseDarkPilot&&"year9-course-dark-pilot",year9LessonDarkPilot&&"year9-1a-dark-pilot",year9ChapterLessonOutlineDark&&"year9-chapter-outline-dark",lightAccountPilot&&"student-account-light-pilot",lightProgressPilot&&"student-progress-light-pilot"].filter(Boolean).join(" ");
+ const pilotShellClass=["shell",!isTutor&&sidebarCollapsed&&"student-sidebar-collapsed",studentDashboardHome&&"student-dashboard-home",studentDashboardDarkPilot&&"student-dashboard-dark-pilot",year9CourseDarkPilot&&"year9-course-dark-pilot",year9LessonDarkPilot&&"year9-1a-dark-pilot",year9ChapterLessonOutlineDark&&"year9-chapter-outline-dark",lightAccountPilot&&"student-account-light-pilot",lightProgressPilot&&"student-progress-light-pilot"].filter(Boolean).join(" ");
  const year10Course=courses.find(c=>c.modules.some(m=>m.title==="Chapter 1: Linear relations"&&m.lessons.some(l=>l.title==="1A Review of algebra")));
  const year10Chapter1Module=year10Course?.modules.find(m=>m.title==="Chapter 1: Linear relations");
  const year10Chapter1Targets=Object.keys(year10Chapter1Practice).map(code=>({code,lesson:year10Chapter1Module?.lessons.find(l=>l.title.startsWith(`${code} `))}));
