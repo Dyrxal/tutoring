@@ -836,6 +836,16 @@
 .question-deck .core-local-progress{margin:14px 0 0}
 .question-deck-card{min-height:220px}
 .question-deck-card[hidden]{display:none}
+.question-deck-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.question-deck-footer button {
+  min-height: 44px;
+}
 .question-deck .question-deck-card > .question{
  margin:0;
  padding:20px 0 0;
@@ -965,3 +975,22 @@
  font-weight:400;
 }
 .announcement-form textarea{resize:vertical}
+
+.practice-calculator-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-end: 14px;
+  padding: 3px 7px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.practice-calculator-label svg {
+  flex: none;
+}

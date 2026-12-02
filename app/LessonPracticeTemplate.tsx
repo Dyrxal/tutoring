@@ -1,6 +1,7 @@
 "use client";
 import {Children,useId,useState,type ReactNode} from "react";
-import {ChevronUp} from "lucide-react";
+import {ChevronLeft,ChevronRight,ChevronUp} from "lucide-react";
+import {Button} from "@/components/ui/button";
 import PracticeGroups from "./PracticeGroups";
 import CoreCompletion from "./CoreCompletion";
 import LessonHelpMenu,{openHelpTarget} from "./LessonHelpMenu";
@@ -34,6 +35,8 @@ export default function LessonPracticeTemplate({config,questions,help,workedExam
  if(!cards.length)return null;
  const suggest=coreCount<cards.length;
  const optional=current>=coreCount;
+ const hasNextQuestion=current+1<cards.length;
+ const showNextTopic=optional&&!hasNextQuestion&&hasNext;
  return <>
   {helpMenu}
   {enabled&&firstUnanswered>=0&&<button type="button" className="core-resume-link" onClick={()=>select(firstUnanswered,`practice-question-${firstUnansweredId}`)}>Continue with first unanswered core question</button>}
@@ -58,6 +61,17 @@ export default function LessonPracticeTemplate({config,questions,help,workedExam
    {enabled&&<p className="core-local-progress">{answered}/{coreCount} core questions answered</p>}
    {cards.map((card,position)=>(position===current||visited.has(position))&&
     <div className="question-deck-card" key={questions[position]?.id??position} hidden={position!==current}>{card}</div>)}
+   {(current>0||hasNextQuestion||showNextTopic)&&<footer className="question-deck-footer">
+    {current>0&&<Button type="button" variant="outline" onClick={()=>select(current-1,`practice-question-${questions[current-1]?.id}`)}>
+     <ChevronLeft aria-hidden="true"/> Previous question
+    </Button>}
+    {hasNextQuestion&&<Button type="button" variant="outline" onClick={()=>select(current+1,`practice-question-${questions[current+1]?.id}`)}>
+     Next question <ChevronRight aria-hidden="true"/>
+    </Button>}
+    {showNextTopic&&<Button type="button" variant="outline" onClick={onNext}>
+     Next topic <ChevronRight aria-hidden="true"/>
+    </Button>}
+   </footer>}
   </section>
   {enabled&&<CoreCompletion answered={answered} total={coreCount} canComplete={canComplete} completed={completed} hasNext={hasNext} onComplete={onComplete} onPractice={suggest?()=>select(coreCount,`practice-question-${questions[coreCount].id}`):undefined} onNext={onNext}/>}
  </>;
