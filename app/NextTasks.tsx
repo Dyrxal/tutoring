@@ -48,7 +48,7 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,timezone}:{
   return()=>{observer.disconnect();changes.disconnect()};
  },[]);
  return <section className="student-dashboard-assigned" aria-labelledby="assigned-tasks-heading">
-  <div className="dashboard-section-heading"><div><h2 id="assigned-tasks-heading">Assigned tasks</h2><p>Tasks your tutor has chosen for you.</p></div></div>
+  <div className="dashboard-section-heading"><div><h2 id="assigned-tasks-heading">Assigned tasks (homework)</h2><p>Tasks your tutor has chosen for you.</p></div></div>
   <div className="assigned-tasks-frame" data-proximity-glow="">
    <div ref={card} className="student-dashboard-lesson-card assigned-tasks-card">
    {loading?<p className="dashboard-lesson-description" role="status">Loading assigned tasks…</p>
