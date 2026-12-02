@@ -994,3 +994,38 @@
 .practice-calculator-label svg {
   flex: none;
 }
+
+.question-equation-system {
+ display:grid;
+ grid-template-columns:max-content max-content minmax(0,auto);
+ align-items:baseline;
+ column-gap:.55rem;
+ row-gap:.45rem;
+ width:fit-content;
+ max-width:100%;
+ margin:.55rem 0;
+ padding:.55rem .75rem;
+ border-inline-start:2px solid currentColor;
+ font-variant-numeric:tabular-nums;
+}
+.question-equation-row {display:contents}
+.question-equation-row > :first-child {text-align:end}
+.question-equation-full-row {grid-column:1/-1}
+.review-prompt .question-equation-system {margin-inline:auto;text-align:start}
+
+.question-visual .question-data-figure {overflow-x:auto}
+.question-data-table {
+ border-collapse:collapse;
+ color:#172940;
+ font-size:clamp(.875rem,2vw,1rem);
+ font-variant-numeric:tabular-nums;
+ text-align:start;
+}
+.question-data-table :is(th,td) {
+ padding:.48em .65em;
+ border:1px solid #b5c4d4;
+ vertical-align:top;
+}
+.question-data-table thead {background:#e5eff9}
+.question-data-table tbody tr:nth-child(even) {background:#eaf2fa}
+.question-data-table tbody th {font-weight:600}
