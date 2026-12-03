@@ -473,7 +473,7 @@
 .year9-course-dark-pilot .course-head.year9-course-hero .course-progress [role="progressbar"]{flex:1;background:#33444d}
 .year9-course-dark-pilot .course-head.year9-course-hero .course-progress [data-slot="progress-indicator"]{background:#bddce8}
 .year9-course-dark-pilot .sidebar{width:236px;background:#0d1317;border-right-color:#1c282e;padding:25px 15px 16px;color:#e5edf0}
-.year9-course-dark-pilot{width:100%;min-width:0;overflow-x:hidden}
+.year9-course-dark-pilot{width:100%;min-width:0;overflow-x:clip}
 .year9-course-dark-pilot .sidebar{display:flex!important;position:sticky;top:0;z-index:2;flex:0 0 236px;height:100vh}
 .year9-course-dark-pilot .workspace{width:calc(100% - 236px);min-width:0;flex:1 1 auto;overflow-x:clip;background:#090e12}
 .year9-course-dark-pilot .brand{align-items:flex-start;padding:4px 0 0 24px;color:#e5edf0;letter-spacing:-.04em}
