@@ -1031,3 +1031,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.shell[data-student-theme="midnight"] .lesson-aside .sticky {
+  /* Leave room for the 26px sticky offset and the page's 90px bottom padding. */
+  max-height: calc(100dvh - 116px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
