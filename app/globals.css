@@ -999,3 +999,35 @@
 .question-data-table thead {background:#e5eff9}
 .question-data-table tbody tr:nth-child(even) {background:#eaf2fa}
 .question-data-table tbody th {font-weight:600}
+
+.tutor-student-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 1000px) {
+  .tutor-student-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tutor-student-grid > .student-card {
+  container-type: inline-size;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+}
+
+.tutor-student-grid .student-course {
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+}
+
+@container (max-width: 380px) {
+  .tutor-student-grid .task-assignment-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
