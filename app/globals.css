@@ -1045,7 +1045,18 @@
 }
 
 .demo-module-grid > .module {
+  display: contents;
+}
+
+.demo-module-grid :is(.module-header, .module-lessons) {
   min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.demo-module-grid .module-header:has([aria-expanded="true"]) {
+  border-color: var(--primary);
 }
 
 .demo-module-grid .module-top {
@@ -1053,17 +1064,44 @@
   overflow-wrap: anywhere;
 }
 
-.demo-module-topics {
-  margin: 0;
-  list-style: none;
+.demo-module-grid .module-lessons {
+  grid-column: 1 / -1;
+  padding: 14px clamp(12px, 3vw, 24px) 10px;
+  background: var(--card);
 }
 
-.demo-module-topics[hidden] {
-  display: none;
+.demo-module-grid .module-lessons h3 {
+  margin: 0 0 6px;
+  color: var(--foreground);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.demo-module-grid .lesson-row {
+  gap: clamp(8px, 2vw, 15px);
+  border-color: var(--border);
+  overflow-wrap: anywhere;
+}
+
+.demo-module-grid .lesson-row > span:nth-child(2) {
+  min-width: 0;
+}
+
+.demo-module-grid .lesson-row > :is(.status, svg),
+.demo-module-grid .module-top > svg {
+  flex-shrink: 0;
+}
+
+.demo-module-topics {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 @media (min-width: 1000px) {
   .demo-module-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Let the paired card fill the preceding slot before the full-width panel. */
+    grid-auto-flow: row dense;
   }
 }
