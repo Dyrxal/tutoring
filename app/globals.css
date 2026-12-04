@@ -464,14 +464,14 @@
   --pilot-line:#35444d;--pilot-ice:#d8effb;--pilot-muted:#afc0ca;--pilot-teal:#a9d8e6;
 }
 
-.year9-course-dark-pilot .course-head.year9-course-hero{position:relative;isolation:isolate;overflow:hidden;min-height:290px;padding:clamp(24px,4vw,46px);margin-bottom:26px;border:1px solid #35444d;border-radius:12px;background:linear-gradient(90deg,rgba(8,14,18,.98) 0%,rgba(8,14,18,.88) 43%,rgba(8,14,18,.48) 100%),url("/study-table-banner.webp") center 55%/cover;box-shadow:none}
-.year9-course-dark-pilot .course-head.year9-course-hero .heading{background:transparent;border:0;box-shadow:none;min-height:0;padding:0;margin:0 0 18px;max-width:min(100%,720px)}
-.year9-course-dark-pilot .course-head.year9-course-hero .heading .eyebrow{color:#bfd8e6;letter-spacing:.18em}
-.year9-course-dark-pilot .course-head.year9-course-hero .heading h1{color:var(--pilot-ice);font-size:clamp(42px,6vw,76px);line-height:.98;letter-spacing:-.055em;font-weight:760;max-width:14ch;margin:10px 0 12px;text-wrap:balance}
-.year9-course-dark-pilot .course-head.year9-course-hero .heading p{color:#d1e0e7;max-width:58ch;line-height:1.65}
-.year9-course-dark-pilot .course-head.year9-course-hero .course-progress{display:flex;align-items:center;gap:12px;max-width:540px;color:#e2f0f6}
-.year9-course-dark-pilot .course-head.year9-course-hero .course-progress [role="progressbar"]{flex:1;background:#33444d}
-.year9-course-dark-pilot .course-head.year9-course-hero .course-progress [data-slot="progress-indicator"]{background:#bddce8}
+.midnight-course-title {
+  margin: 0 0 18px;
+  padding-top: clamp(6px, 2vw, 24px);
+  color: var(--foreground);
+  font-size: clamp(28px, 4vw, 42px);
+  line-height: 1.15;
+  letter-spacing: -.025em;
+}
 .year9-course-dark-pilot .sidebar{width:236px;background:#0d1317;border-right-color:#1c282e;padding:25px 15px 16px;color:#e5edf0}
 .year9-course-dark-pilot{width:100%;min-width:0;overflow-x:clip}
 .year9-course-dark-pilot .sidebar{display:flex!important;position:sticky;top:0;z-index:2;flex:0 0 236px;height:100vh}
@@ -524,9 +524,6 @@
 .year9-1a-dark-pilot :focus-visible{outline-color:var(--pilot-teal)}
 
 @media(max-width:760px){
-  .year9-course-dark-pilot .course-head.year9-course-hero{min-height:250px;padding:22px 18px;background-position:66% center}
-  .year9-course-dark-pilot .course-head.year9-course-hero .course-progress{align-items:flex-start;flex-direction:column}
-  .year9-course-dark-pilot .course-head.year9-course-hero .course-progress [role="progressbar"]{width:100%}
   .year9-1a-dark-pilot .lesson-study-banner{height:104px;margin-bottom:15px}
 }
 
@@ -536,10 +533,6 @@
   .year9-course-dark-pilot .content,.year9-1a-dark-pilot .content{width:100%;max-width:none;margin:0;padding:0 52px 88px}
 
   .year9-course-dark-pilot .content{padding-left:36px;padding-right:36px}
-  .year9-course-dark-pilot .course-head.year9-course-hero{width:calc(100% + 72px);height:337px;min-height:337px;margin:0 0 0 -36px;padding:58px 36px 34px;border:0;border-radius:0;background-color:#090e12;background-image:linear-gradient(90deg,#090e12 0%,rgba(9,14,18,.98) 32%,rgba(9,14,18,.9) 45%,rgba(9,14,18,.56) 58%,rgba(9,14,18,.12) 76%,rgba(9,14,18,0) 100%),url("/dark-year9-courses-hero.png");background-position:center,right center;background-repeat:no-repeat;background-size:100% 100%,auto 100%;box-shadow:none}
-  .year9-course-dark-pilot .course-head.year9-course-hero .heading{width:min(780px,68vw);max-width:100%;margin:0;padding:0}
-  .year9-course-dark-pilot .course-head.year9-course-hero .heading h1{width:100%;font-size:clamp(76px,9vw,142px);line-height:.86;letter-spacing:-.065em;font-weight:850;text-transform:uppercase;max-width:none;overflow-wrap:normal;word-break:normal;hyphens:none;margin:0;color:#d7efff}
-  .year9-course-dark-pilot .course-head.year9-course-hero .course-progress{display:none}
   .year9-course-dark-pilot .content>section{margin-top:0;margin-bottom:14px}
   .year9-course-dark-pilot .content>section>h2{display:none}
   .year9-course-dark-pilot .modules{gap:12px}
@@ -560,9 +553,6 @@
 }
 @media(max-width:760px){
   .year9-course-dark-pilot .content,.year9-1a-dark-pilot .content{width:100%;max-width:none;padding:20px 16px 64px}
-  .year9-course-dark-pilot .course-head.year9-course-hero{width:calc(100% + 32px);height:250px;min-height:250px;margin:0 -16px;padding:28px 19px;background-position:center,right center;background-size:100% 100%,auto 100%;border-radius:0}
-  .year9-course-dark-pilot .course-head.year9-course-hero .heading{width:100%;max-width:100%}
-  .year9-course-dark-pilot .course-head.year9-course-hero .heading h1{width:100%;font-size:clamp(54px,12vw,92px);max-width:none;overflow-wrap:normal;word-break:normal;hyphens:none}
   .year9-course-dark-pilot .modules{gap:9px}
   .year9-1a-dark-pilot .content{padding-top:0}
   .year9-1a-dark-pilot .lesson-study-banner{width:calc(100% + 32px);height:104px;margin:0 -16px 15px;background:#090e12 url("/dark-year9-lesson-banner.png") center/cover no-repeat}
