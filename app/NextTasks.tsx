@@ -63,12 +63,46 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,timezone}:{
  </section>;
 }
 
-export function TutorStudentTasks(props:Shared&{tutorId:string}){
- const [open,setOpen]=useState(false),automatic=automaticNextTask(props.courses,props.completed,props.lastLessonId);
- return <div className="tutor-student-tasks"><div className="next-task-row"><div><strong>Next task</strong><p className="muted">{automatic?.lesson.title||(practiceTasks(props.courses).length?"All practice subchapters completed":props.courses.length?"Add practice questions to start":"Enrol in a course to start")}</p></div><Button variant="outline" aria-expanded={open} aria-controls={`student-tasks-${props.studentId}`} onClick={()=>setOpen(!open)}>{open?"Close tasks":"Manage extra tasks"}</Button></div>{open&&<TutorExtraTaskEditor {...props}/>}</div>;
+function GroupedHomeworkProgress({items,timezone="Australia/Sydney",loading,error,onRetry}:{
+ items:ReturnType<typeof extraTaskItems>;timezone?:string;loading:boolean;error:string;onRetry:()=>Promise<void>;
+}){
+ const groups=new Map<string,typeof items>();
+ for(const item of items){
+  // Each assignment save inserts its selected tasks in one transaction.
+  const key=JSON.stringify([item.row.assigned_at,item.row.assigned_by]);
+  const group=groups.get(key);
+  if(group)group.push(item);
+  else groups.set(key,[item]);
+ }
+ const format=new Intl.DateTimeFormat("en-AU",{timeZone:timezone,dateStyle:"medium",timeStyle:"short"});
+ return <details className="tutor-homework-progress">
+  <summary><strong>Homework progress</strong><span>{loading?"Loading assignments…":error?"Assignments unavailable":`${groups.size} assignment ${groups.size===1?"group":"groups"}`}</span></summary>
+  {error?<p role="alert">Homework could not be loaded. <button type="button" onClick={()=>void onRetry()}>Try again</button></p>:
+   !loading&&(groups.size===0?<p>No homework assigned yet.</p>:[...groups.entries()].reverse().map(([key,group])=>{
+    const done=group.filter(item=>item.completed).length;
+    return <section className="tutor-homework-group" key={key}>
+     <h3>Assigned {format.format(new Date(group[0].row.assigned_at))}</h3>
+     <small>{done} of {group.length} tasks complete</small>
+     <ul>{group.map(({row,task,completed,answeredCount,requiredCount})=><li key={row.id}>
+      <div className="tutor-homework-task-heading"><strong>{task.lesson.title}</strong><span>{completed?"Complete":answeredCount?"In progress":"Not started"}</span></div>
+      <progress aria-label={`${task.lesson.title} questions answered`} value={answeredCount} max={requiredCount}/>
+      <small>{answeredCount} of {requiredCount} assigned questions answered</small>
+      {row.due_date&&<small>{completed?`Due ${row.due_date}`:taskDeadline(row.due_date,timezone)}</small>}
+     </li>)}</ul>
+    </section>;
+   }))}
+ </details>;
 }
-function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLessonId,attempts=[],timezone="Australia/Sydney"}:Shared&{tutorId:string}){
- const {rows,setRows,error,setError,loading,alive,revision,reload}=useExtraTasks(client,studentId,tutorId),[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
+
+export function TutorStudentTasks(props:Shared&{tutorId:string;showHomeworkProgress?:boolean}){
+ const [open,setOpen]=useState(false),automatic=automaticNextTask(props.courses,props.completed,props.lastLessonId);
+ const tasks=useExtraTasks(open||props.showHomeworkProgress?props.client:null,props.studentId,props.tutorId);
+ return <div className="tutor-student-tasks">{props.showHomeworkProgress&&<GroupedHomeworkProgress
+  items={extraTaskItems(tasks.rows,props.studentId,props.courses,props.completed,undefined,props.attempts)}
+  timezone={props.timezone} loading={tasks.loading} error={tasks.error} onRetry={tasks.reload}/>}<div className="next-task-row"><div><strong>Next task</strong><p className="muted">{automatic?.lesson.title||(practiceTasks(props.courses).length?"All practice subchapters completed":props.courses.length?"Add practice questions to start":"Enrol in a course to start")}</p></div><Button variant="outline" aria-expanded={open} aria-controls={`student-tasks-${props.studentId}`} onClick={()=>setOpen(!open)}>{open?"Close tasks":"Manage extra tasks"}</Button></div>{open&&<TutorExtraTaskEditor {...props} tasks={tasks}/>}</div>;
+}
+function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLessonId,attempts=[],timezone="Australia/Sydney",tasks}:Shared&{tutorId:string;tasks:ReturnType<typeof useExtraTasks>}){
+ const {rows,setRows,error,setError,loading,alive,revision,reload}=tasks,[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
  const automatic=automaticNextTask(courses,completed,lastLessonId),items=extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,attempts),assigned=new Set(items.map(item=>item.task.lesson.id)),available=availableHomeworkTopics(courses,completed,assigned,studentId,attempts),shown=available.filter(task=>(!courseId||task.course.id===courseId)&&(!chapterId||task.chapter.id===chapterId)),chapters=courses.filter(course=>!courseId||course.id===courseId).flatMap(course=>course.modules.map(chapter=>({course,chapter}))),active=items.filter(item=>!item.completed),finished=items.filter(item=>item.completed);
  const availableIds=new Set(available.map(task=>task.lesson.id)),selected=selectedIds.filter(id=>availableIds.has(id));
  const chapterGroups=chapters.map(({course,chapter})=>({course,chapter,tasks:shown.filter(task=>task.course.id===course.id&&task.chapter.id===chapter.id)})).filter(group=>group.tasks.length>0);

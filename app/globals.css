@@ -1159,3 +1159,12 @@
 .tutor-homework-overdue {
   color: #a12828;
 }
+
+.tutor-homework-group {
+  margin-top: 12px;
+}
+
+.tutor-homework-group h3 {
+  margin: 0;
+  font-size: 14px;
+}

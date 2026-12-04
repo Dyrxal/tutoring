@@ -40,10 +40,13 @@ function HomeworkProgress({assignments}:{assignments:HomeworkExample[]}){
 }
 
 type Props={students:any[];courses:TaskCourse[];enrolments:any[];records:any[];attemptRecords:TaskAttempt[];db:SupabaseClient|null;userId:string;enrol:(student:string,course:string)=>void;homeworkExamples?:Record<string,HomeworkExample[]>};
+const previewStudentB="e1111111-1111-4111-8111-111111111112";
 const lessons=(course:TaskCourse)=>course.modules.flatMap(chapter=>chapter.lessons);
 export function StudentsSection({students,courses,enrolments,records,attemptRecords,db,userId,enrol,homeworkExamples={}}:Props){
  const showDemoStudent=process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&db!==null;
- const studentProfiles=students.filter(student=>student.role==="student");
+ const studentProfiles=students.filter(student=>student.role==="student").map(student=>
+  showDemoStudent&&student.id===previewStudentB?{...student,full_name:"Alex Ngo"}:student
+ );
  if(!showDemoStudent&&!studentProfiles.length)return <div className="empty">Students appear after they create an account.</div>;
  return <div className="tutor-student-grid">
   {showDemoStudent&&<div className="student-card">
@@ -53,7 +56,7 @@ export function StudentsSection({students,courses,enrolments,records,attemptReco
    </div>
    <HomeworkProgress assignments={homeworkExamplesByStudent[sampleAlex.id]}/>
   </div>}
-  {studentProfiles.map(s=><div className="student-card" key={s.id}><div className="student-name"><StudentAvatar avatarKey={s.avatar_key} name={s.full_name||s.email}/><div><strong>{s.full_name||s.email}</strong><small>{s.email}</small></div></div>{courses.map(c=>{const enrolled=enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id);const done=records.filter(r=>r.student_id===s.id&&r.completed_at&&lessons(c).some(l=>l.id===r.lesson_id)).length;return <div className="student-course" key={c.id}><span>{c.title}</span>{enrolled?<span>{done} / {lessons(c).length} lessons complete</span>:<Button variant="outline" onClick={()=>enrol(s.id,c.id)}>Enrol</Button>}</div>})}{homeworkExamples[s.id]&&<HomeworkProgress assignments={homeworkExamples[s.id]}/>}<TutorStudentTasks key={`${userId}:${s.id}`} client={db} tutorId={userId} studentId={s.id} attempts={attemptRecords} timezone={s.review_timezone||"Australia/Sydney"} courses={courses.filter(c=>enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id))} completed={records.filter(r=>r.student_id===s.id&&r.completed_at).map(r=>r.lesson_id)} lastLessonId={records.filter(r=>r.student_id===s.id).sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id}/></div>)}</div>;
+  {studentProfiles.map(s=><div className="student-card" key={s.id}><div className="student-name"><StudentAvatar avatarKey={s.avatar_key} name={s.full_name||s.email}/><div><strong>{s.full_name||s.email}</strong><small>{s.email}</small></div></div>{courses.map(c=>{const enrolled=enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id);const done=records.filter(r=>r.student_id===s.id&&r.completed_at&&lessons(c).some(l=>l.id===r.lesson_id)).length;return <div className="student-course" key={c.id}><span>{c.title}</span>{enrolled?<span>{done} / {lessons(c).length} lessons complete</span>:<Button variant="outline" onClick={()=>enrol(s.id,c.id)}>Enrol</Button>}</div>})}{homeworkExamples[s.id]&&<HomeworkProgress assignments={homeworkExamples[s.id]}/>}<TutorStudentTasks showHomeworkProgress={showDemoStudent&&s.id===previewStudentB} key={`${userId}:${s.id}`} client={db} tutorId={userId} studentId={s.id} attempts={attemptRecords} timezone={s.review_timezone||"Australia/Sydney"} courses={courses.filter(c=>enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id))} completed={records.filter(r=>r.student_id===s.id&&r.completed_at).map(r=>r.lesson_id)} lastLessonId={records.filter(r=>r.student_id===s.id).sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id}/></div>)}</div>;
 }
 
 // Preview fixtures are display-only in the regular Students view.
