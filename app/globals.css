@@ -1038,3 +1038,64 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
+
+.student-module-grid {
+  gap: 14px;
+  align-items: start;
+}
+
+.student-module-grid > .module {
+  display: contents;
+}
+
+.student-module-grid :is(.module-header, .module-lessons) {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.student-module-grid .module-header:has([aria-expanded="true"]) {
+  border-color: var(--primary);
+}
+
+.student-module-grid .module-top {
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+
+.student-module-grid .module-lessons {
+  grid-column: 1 / -1;
+  padding: 14px clamp(12px, 3vw, 24px) 10px;
+  background: var(--card);
+}
+
+.student-module-grid .module-lessons h3 {
+  margin: 0 0 6px;
+  color: var(--foreground);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.student-module-grid .lesson-row {
+  gap: clamp(8px, 2vw, 15px);
+  border-color: var(--border);
+  overflow-wrap: anywhere;
+}
+
+.student-module-grid .lesson-row > span:nth-child(2) {
+  min-width: 0;
+}
+
+.student-module-grid .lesson-row > :is(.status, svg),
+.student-module-grid .module-top > svg {
+  flex-shrink: 0;
+}
+
+@media (min-width: 1000px) {
+  .student-module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Let the paired card fill the preceding slot before the full-width panel. */
+    grid-auto-flow: row dense;
+  }
+}
