@@ -6,7 +6,7 @@ export type TaskCourse={id:string;title:string;modules:{id:string;title:string;p
 export type LessonTask={course:TaskCourse;chapter:TaskCourse["modules"][number];lesson:TaskLesson};
 export type QuestionScope="lesson"|"core"|"all";
 export type TaskAttempt={student_id:string;question_id:string;attempt_context?:string|null};
-export type ExtraTask={id:string;student_id:string;lesson_id:string;assigned_by:string|null;assigned_at:string;sort_order:number;removed_at:string|null;removed_by:string|null;question_scope?:QuestionScope;due_date?:string|null};
+export type ExtraTask={id:string;student_id:string;lesson_id:string;assigned_by:string|null;assigned_at:string;sort_order:number;removed_at:string|null;removed_by:string|null;manually_cleared?:boolean;question_scope?:QuestionScope;due_date?:string|null};
 export type TaskSelection={id:string;lesson_id:string;sort_order:number;question_scope?:QuestionScope;due_date?:string|null};
 
 export function practiceTasks(courses:TaskCourse[]):LessonTask[]{
@@ -38,12 +38,12 @@ export function taskDeadline(date:string|null|undefined,timezone="Australia/Sydn
  const formatted=new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(date+"T12:00:00Z"));
  return date<today?"Overdue · "+formatted:date===today?"Due today · "+formatted:"Due "+formatted;
 }
-export function extraTaskItems(rows:ExtraTask[],studentId:string,courses:TaskCourse[],completed:string[],automaticId?:string,attempts:TaskAttempt[]=[]){
+export function extraTaskItems(rows:ExtraTask[],studentId:string,courses:TaskCourse[],completed:string[],automaticId?:string,attempts:TaskAttempt[]=[],includeRemoved=false){
  const catalogue=new Map(practiceTasks(courses).map(task=>[task.lesson.id,task])),done=new Set(completed),seen=new Set<string>();
  return [...rows].sort((a,b)=>a.assigned_at.localeCompare(b.assigned_at)||a.sort_order-b.sort_order||a.id.localeCompare(b.id)).flatMap(row=>{
   const task=catalogue.get(row.lesson_id);
-  if(row.student_id!==studentId||row.removed_at||!task||seen.has(row.lesson_id))return [];
-  seen.add(row.lesson_id);
+  if(row.student_id!==studentId||!task||(row.removed_at?!includeRemoved:seen.has(row.lesson_id)))return [];
+  if(!row.removed_at)seen.add(row.lesson_id);
   const progress=questionRequirement(task.lesson,row.question_scope??"lesson",studentId,attempts);
   return [{row,task,...progress,completed:!row.question_scope||row.question_scope==="lesson"?done.has(row.lesson_id):progress.completed,isAutomatic:row.lesson_id===automaticId}];
  });
@@ -64,8 +64,8 @@ export async function addExtraTasks(client:SupabaseClient,tutorId:string,student
  }
  return saved;
 }
-export async function removeExtraTask(client:SupabaseClient,tutorId:string,id:string){
- const {data,error}=await client.rpc("remove_student_lesson_task",{p_tutor_id:tutorId,p_id:id});
+export async function removeExtraTask(client:SupabaseClient,tutorId:string,id:string,manuallyClear=false){
+ const {data,error}=await client.rpc(manuallyClear?"clear_student_lesson_task":"remove_student_lesson_task",{p_tutor_id:tutorId,p_id:id});
  if(error||!data)throw new Error(taskSaveError(error));return data as ExtraTask;
 }
 export function mergeExtraTasks(rows:ExtraTask[],saved:ExtraTask[]){const byId=new Map(rows.map(row=>[row.id,row]));for(const row of saved)byId.set(row.id,row);return [...byId.values()];}
