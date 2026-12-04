@@ -1053,8 +1053,13 @@
   overflow-wrap: anywhere;
 }
 
-.demo-module-grid .demo-module-placeholder {
-  cursor: default;
+.demo-module-topics {
+  margin: 0;
+  list-style: none;
+}
+
+.demo-module-topics[hidden] {
+  display: none;
 }
 
 @media (min-width: 1000px) {
