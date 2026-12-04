@@ -63,50 +63,44 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,timezone}:{
  </section>;
 }
 
-function GroupedHomeworkProgress({items,timezone="Australia/Sydney",loading,error,onRetry}:{
- items:ReturnType<typeof extraTaskItems>;timezone?:string;loading:boolean;error:string;onRetry:()=>Promise<void>;
-}){
+function groupHomework(items:ReturnType<typeof extraTaskItems>){
  const groups=new Map<string,typeof items>();
  for(const item of items){
-  // Each assignment save inserts its selected tasks in one transaction.
+  // An assignment save inserts its selected tasks in one transaction.
   const key=JSON.stringify([item.row.assigned_at,item.row.assigned_by]);
   const group=groups.get(key);
   if(group)group.push(item);
   else groups.set(key,[item]);
  }
- const format=new Intl.DateTimeFormat("en-AU",{timeZone:timezone,dateStyle:"medium",timeStyle:"short"});
- return <details className="tutor-homework-progress">
-  <summary><strong>Homework progress</strong><span>{loading?"Loading assignments…":error?"Assignments unavailable":`${groups.size} assignment ${groups.size===1?"group":"groups"}`}</span></summary>
-  {error?<p role="alert">Homework could not be loaded. <button type="button" onClick={()=>void onRetry()}>Try again</button></p>:
-   !loading&&(groups.size===0?<p>No homework assigned yet.</p>:[...groups.entries()].reverse().map(([key,group])=>{
-    const done=group.filter(item=>item.completed).length;
-    return <section className="tutor-homework-group" key={key}>
-     <h3>Assigned {format.format(new Date(group[0].row.assigned_at))}</h3>
-     <small>{done} of {group.length} tasks complete</small>
-     <ul>{group.map(({row,task,completed,answeredCount,requiredCount})=><li key={row.id}>
-      <div className="tutor-homework-task-heading"><strong>{task.lesson.title}</strong><span>{completed?"Complete":answeredCount?"In progress":"Not started"}</span></div>
-      <progress aria-label={`${task.lesson.title} questions answered`} value={answeredCount} max={requiredCount}/>
-      <small>{answeredCount} of {requiredCount} assigned questions answered</small>
-      {row.due_date&&<small>{completed?`Due ${row.due_date}`:taskDeadline(row.due_date,timezone)}</small>}
-     </li>)}</ul>
-    </section>;
-   }))}
- </details>;
+ return [...groups.entries()].reverse();
 }
 
-export function TutorStudentTasks(props:Shared&{tutorId:string;showHomeworkProgress?:boolean}){
- const [open,setOpen]=useState(false),automatic=automaticNextTask(props.courses,props.completed,props.lastLessonId);
- const tasks=useExtraTasks(open||props.showHomeworkProgress?props.client:null,props.studentId,props.tutorId);
- return <div className="tutor-student-tasks">{props.showHomeworkProgress&&<GroupedHomeworkProgress
-  items={extraTaskItems(tasks.rows,props.studentId,props.courses,props.completed,undefined,props.attempts)}
-  timezone={props.timezone} loading={tasks.loading} error={tasks.error} onRetry={tasks.reload}/>}<div className="next-task-row"><div><strong>Next task</strong><p className="muted">{automatic?.lesson.title||(practiceTasks(props.courses).length?"All practice subchapters completed":props.courses.length?"Add practice questions to start":"Enrol in a course to start")}</p></div><Button variant="outline" aria-expanded={open} aria-controls={`student-tasks-${props.studentId}`} onClick={()=>setOpen(!open)}>{open?"Close tasks":"Manage extra tasks"}</Button></div>{open&&<TutorExtraTaskEditor {...props} tasks={tasks}/>}</div>;
+type TutorTasksProps=Shared&{tutorId:string};
+
+export function TutorHomeworkSummary({client,studentId,tutorId,courses,completed,attempts,timezone}:TutorTasksProps){
+ const {rows,loading,error}=useExtraTasks(client,studentId,tutorId);
+ const active=extraTaskItems(rows,studentId,courses,completed,undefined,attempts).filter(item=>!item.completed);
+ const overdue=active.filter(({row})=>taskDeadline(row.due_date,timezone).startsWith("Overdue")).length;
+ return <small className="muted">{loading?"Loading homework…":error?"Homework status unavailable":
+  active.length?`${active.length} open · ${overdue} overdue`:"No open homework"}</small>;
 }
-function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLessonId,attempts=[],timezone="Australia/Sydney",tasks}:Shared&{tutorId:string;tasks:ReturnType<typeof useExtraTasks>}){
+
+export function TutorHomeworkWorkspace(props:TutorTasksProps){
+ const tasks=useExtraTasks(props.client,props.studentId,props.tutorId);
+ return <TutorExtraTaskEditor {...props} tasks={tasks} workspace/>;
+}
+
+export function TutorStudentTasks(props:TutorTasksProps){
+ const [open,setOpen]=useState(false),automatic=automaticNextTask(props.courses,props.completed,props.lastLessonId);
+ const tasks=useExtraTasks(open?props.client:null,props.studentId,props.tutorId);
+ return <div className="tutor-student-tasks"><div className="next-task-row"><div><strong>Next task</strong><p className="muted">{automatic?.lesson.title||(practiceTasks(props.courses).length?"All practice subchapters completed":props.courses.length?"Add practice questions to start":"Enrol in a course to start")}</p></div><Button variant="outline" aria-expanded={open} aria-controls={`student-tasks-${props.studentId}`} onClick={()=>setOpen(!open)}>{open?"Close tasks":"Manage extra tasks"}</Button></div>{open&&<TutorExtraTaskEditor {...props} tasks={tasks}/>}</div>;
+}
+function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLessonId,attempts=[],timezone="Australia/Sydney",tasks,workspace=false}:TutorTasksProps&{tasks:ReturnType<typeof useExtraTasks>;workspace?:boolean}){
  const {rows,setRows,error,setError,loading,alive,revision,reload}=tasks,[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
  const automatic=automaticNextTask(courses,completed,lastLessonId),items=extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,attempts),assigned=new Set(items.map(item=>item.task.lesson.id)),available=availableHomeworkTopics(courses,completed,assigned,studentId,attempts),shown=available.filter(task=>(!courseId||task.course.id===courseId)&&(!chapterId||task.chapter.id===chapterId)),chapters=courses.filter(course=>!courseId||course.id===courseId).flatMap(course=>course.modules.map(chapter=>({course,chapter}))),active=items.filter(item=>!item.completed),finished=items.filter(item=>item.completed);
  const previewHistory=process.env.NEXT_PUBLIC_LMS_TARGET==="preview";
- const history=previewHistory?extraTaskItems(rows,studentId,courses,completed,undefined,attempts,true)
-  .filter(item=>item.row.removed_at||item.completed).reverse():finished;
+ const tracked=previewHistory?extraTaskItems(rows,studentId,courses,completed,undefined,attempts,true):items;
+ const history=previewHistory?tracked.filter(item=>item.row.removed_at||item.completed).reverse():finished;
  const availableIds=new Set(available.map(task=>task.lesson.id)),selected=selectedIds.filter(id=>availableIds.has(id));
  const chapterGroups=chapters.map(({course,chapter})=>({course,chapter,tasks:shown.filter(task=>task.course.id===course.id&&task.chapter.id===chapter.id)})).filter(group=>group.tasks.length>0);
  function selectedScope(lessonId:string):QuestionScope{
@@ -130,18 +124,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
   try{const saved=await removeExtraTask(client,tutorId,id,manuallyClear);if(!alive.current||revision.current!==generation)return;setRows(v=>mergeExtraTasks(v,[saved]));setNotice(saved.manually_cleared?"Task manually cleared. Student answers are unchanged.":"Extra task hidden. Lesson progress has been preserved.")}
   catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}finally{lock.current=false;if(alive.current&&revision.current===generation)setSaving(false)}
  }
- return <div className="extra-task-editor" id={`student-tasks-${studentId}`}><p className="muted">The next unfinished practice subchapter is automatic. Choose practice lessons, the questions to complete and a due date. Tasks clear when the student has answered every required question.</p>
-  {loading?<p role="status">Loading tasks…</p>:<>
-   {active.length>0&&<div><h4>Tutor-added tasks ({active.length})</h4>{active.map(({row,task,isAutomatic})=><div className="next-task-row" key={row.id}><div><TaskTitle task={task}/><p className="muted">{requirementLabel(row.question_scope)} · {taskDeadline(row.due_date,timezone)}</p></div><div>{isAutomatic&&<span className="muted">Also the automatic next task </span>}{previewHistory&&<Button variant="outline" disabled={saving} onClick={()=>remove(row.id,true)}>Mark complete manually</Button>}
-    <Button variant="outline" disabled={saving} onClick={()=>remove(row.id)}>{previewHistory?"Hide unfinished task":"Remove extra task"}</Button></div></div>)}</div>}
-   {(previewHistory||history.length>0)&&<details className="completed-tasks">
-    <summary>{previewHistory?"Assigned task history":"Completed tutor-added tasks"} ({history.length})</summary>
-    {history.length===0?<p className="muted">No past assignments yet.</p>:history.map(({row,task,answeredCount,requiredCount})=>
-     <div className="next-task-row" key={row.id}>
-      <div><TaskTitle task={task}/>{previewHistory&&<p className="muted">{answeredCount} of {requiredCount} assigned questions answered</p>}</div>
-      <span>{!previewHistory?"Completed":row.manually_cleared?"Manually cleared":row.removed_at?"Unfinished · Hidden":"Completed by student"}</span>
-     </div>)}
-   </details>}
+ const assignmentForm=<>
    <div className="task-filters task-assignment-filters"><label>Course<select value={courseId} disabled={saving} onChange={e=>{setCourseId(e.target.value);setChapterId("")}}><option value="">All enrolled courses</option>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Chapter<select value={chapterId} disabled={saving} onChange={e=>setChapterId(e.target.value)}><option value="">All chapters</option>{chapters.map(({course,chapter})=><option key={chapter.id} value={chapter.id}>{courses.length>1?`${course.title} · `:""}{chapter.title}</option>)}</select></label><label>Due date (optional)<input type="date" value={dueDate} disabled={saving||!!pending.current} onChange={event=>{setDueDate(event.target.value);setNotice("")}}/></label></div>
    <fieldset className="task-options" disabled={saving||!!error}><legend>Add extra subchapters</legend>{shown.length>0?<><div className="task-select-actions"><button type="button" onClick={()=>changeSelection([...new Set([...selected,...shown.map(t=>t.lesson.id)])])}>Select all matching</button><button type="button" onClick={()=>changeSelection([])}>Clear selection</button></div>{chapterGroups.map(({course,chapter,tasks})=><details className="task-chapter" key={`${course.id}:${chapter.id}`}>
     <summary><ChevronRight size={16} aria-hidden="true"/><span className="task-chapter-title"><strong>{chapter.title}</strong><small>{course.title}</small></span><span className="task-chapter-count">{tasks.filter(task=>selected.includes(task.lesson.id)).length} of {tasks.length} selected</span></summary>
@@ -167,6 +150,46 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
     </div>;
    })}</div></details>)}</>:<p className="muted">No unassigned, unfinished practice subchapters match these filters.</p>}</fieldset>
    <div className="next-task-row"><span className="muted">{selected.length} selected across all filters</span><Button disabled={!client||saving||(!selected.length&&!pending.current)} onClick={()=>void save()}><Plus size={16}/>{saving?"Saving…":error&&pending.current?"Retry saving":"Add selected subchapters"}</Button></div>
+ </>;
+ const historyPanel=(previewHistory||history.length>0)&&<details className="completed-tasks">
+    <summary>{previewHistory?"Assigned task history":"Completed tutor-added tasks"} ({history.length})</summary>
+    {history.length===0?<p className="muted">No past assignments yet.</p>:history.map(({row,task,answeredCount,requiredCount})=>
+     <div className="next-task-row" key={row.id}>
+      <div><TaskTitle task={task}/>{previewHistory&&<p className="muted">{answeredCount} of {requiredCount} assigned questions answered</p>}</div>
+      <span>{!previewHistory?"Completed":row.manually_cleared?"Manually cleared":row.removed_at?"Unfinished · Hidden":"Completed by student"}</span>
+     </div>)}
+   </details>;
+ return <div className={workspace?"homework-workspace":"extra-task-editor"} id={`student-tasks-${studentId}`}>
+  {loading?<p role="status">Loading tasks…</p>:<>
+   {workspace?<><details className="homework-assign">
+    <summary>Assign homework</summary>
+    <div className="homework-assign-form">{assignmentForm}</div>
+   </details><h3>Active homework</h3>
+    {active.length===0?<p className="muted">No open homework.</p>:groupHomework(tracked).filter(([,group])=>group.some(item=>!item.row.removed_at&&!item.completed)).map(([key,group])=>{
+     const first=group[0];
+     const due=taskDeadline(first.row.due_date,timezone);
+     const title=[...new Set(group.map(({task})=>task.course.title))].join(" · ");
+     const chapter=group.every(({task})=>task.chapter.id===first.task.chapter.id)?first.task.chapter.title:null;
+     const done=group.filter(item=>item.row.removed_at?item.row.manually_cleared:item.completed).length;
+     return <details className="homework-batch" key={key}>
+      <summary><strong>{title}{chapter&&` · ${chapter}`}</strong><small>{due} · {done} of {group.length} tasks complete</small></summary>
+      <ul>{group.map(({row,task,completed,answeredCount,requiredCount})=><li key={row.id}>
+       <div><TaskTitle task={task}/><small>{answeredCount} of {requiredCount} assigned questions answered · {row.manually_cleared?"Manually cleared":row.removed_at?"Unfinished · Hidden":completed?"Completed by student":answeredCount?"In progress":"Not started"}</small></div>
+       {!completed&&!row.removed_at&&<div className="homework-task-actions">
+        <Button variant="outline" disabled={saving} onClick={()=>remove(row.id,true)}>Mark complete manually</Button>
+        <Button variant="outline" disabled={saving} onClick={()=>remove(row.id)}>Hide unfinished task</Button>
+       </div>}
+      </li>)}</ul>
+     </details>;
+    })}
+    {historyPanel}
+   </>:<>
+    <p className="muted">Choose practice lessons, the questions to complete and a due date. Tasks clear when the student answers every required question.</p>
+    {active.length>0&&<div><h4>Tutor-added tasks ({active.length})</h4>{active.map(({row,task,isAutomatic})=><div className="next-task-row" key={row.id}><div><TaskTitle task={task}/><p className="muted">{requirementLabel(row.question_scope)} · {taskDeadline(row.due_date,timezone)}</p></div><div>{isAutomatic&&<span className="muted">Also the automatic next task </span>}{previewHistory&&<Button variant="outline" disabled={saving} onClick={()=>remove(row.id,true)}>Mark complete manually</Button>}
+    <Button variant="outline" disabled={saving} onClick={()=>remove(row.id)}>{previewHistory?"Hide unfinished task":"Remove extra task"}</Button></div></div>)}</div>}
+    {historyPanel}
+    {assignmentForm}
+   </>}
   </>}
   {error&&<div className="report-error" role="alert"><p>{error}</p>{error.includes("one-time database setup")&&<a href="/setup/20261012_next_tasks.sql" download>Download next-task setup SQL</a>}<Button variant="outline" disabled={saving} onClick={()=>pending.current?void save():void reload()}>{pending.current?"Retry saving":"Reload tasks"}</Button></div>}{notice&&<p className="task-success" role="status">{notice}</p>}
  </div>;

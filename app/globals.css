@@ -1168,3 +1168,102 @@
   margin: 0;
   font-size: 14px;
 }
+
+.tutor-student-link {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.tutor-student-link:hover {
+  border-color: var(--primary);
+}
+
+.tutor-student-courses {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.tutor-student-workspace {
+  max-width: 920px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: clamp(14px, 3vw, 26px);
+  background: var(--card);
+}
+
+.tutor-student-workspace h2,
+.tutor-student-workspace h3 {
+  margin: 0;
+}
+
+.tutor-student-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.homework-workspace {
+  display: grid;
+  gap: 12px;
+}
+
+.homework-assign,
+.homework-batch,
+.homework-workspace .completed-tasks {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px 14px;
+}
+
+.homework-workspace summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.homework-assign > summary {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.homework-assign-form {
+  margin-top: 12px;
+}
+
+.homework-batch summary small {
+  display: block;
+  margin: 4px 0 0 16px;
+  color: var(--muted-foreground);
+}
+
+.homework-batch ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.homework-batch li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.homework-task-actions,
+.tutor-enrol-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.tutor-enrol-form label {
+  display: grid;
+  gap: 4px;
+}

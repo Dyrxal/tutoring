@@ -3,7 +3,8 @@ import {useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 import {StudentAvatar} from "./StudentAvatar";
-import {TutorStudentTasks} from "./NextTasks";
+import {TutorHomeworkSummary,TutorHomeworkWorkspace,TutorStudentTasks} from "./NextTasks";
+import {automaticNextTask} from "./next-tasks";
 import type {TaskCourse,TaskAttempt} from "./next-tasks";
 
 type HomeworkExample={
@@ -47,16 +48,83 @@ export function StudentsSection({students,courses,enrolments,records,attemptReco
  const studentProfiles=students.filter(student=>student.role==="student").map(student=>
   showDemoStudent&&student.id===previewStudentB?{...student,full_name:"Alex Ngo"}:student
  );
- if(!showDemoStudent&&!studentProfiles.length)return <div className="empty">Students appear after they create an account.</div>;
+ if(showDemoStudent)return <DemoStudentWorkspace {...{students:studentProfiles,courses,enrolments,records,attemptRecords,db,userId,enrol}}/>;
+ if(!studentProfiles.length)return <div className="empty">Students appear after they create an account.</div>;
  return <div className="tutor-student-grid">
-  {showDemoStudent&&<div className="student-card">
+  {studentProfiles.map(s=><div className="student-card" key={s.id}><div className="student-name"><StudentAvatar avatarKey={s.avatar_key} name={s.full_name||s.email}/><div><strong>{s.full_name||s.email}</strong><small>{s.email}</small></div></div>{courses.map(c=>{const enrolled=enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id);const done=records.filter(r=>r.student_id===s.id&&r.completed_at&&lessons(c).some(l=>l.id===r.lesson_id)).length;return <div className="student-course" key={c.id}><span>{c.title}</span>{enrolled?<span>{done} / {lessons(c).length} lessons complete</span>:<Button variant="outline" onClick={()=>enrol(s.id,c.id)}>Enrol</Button>}</div>})}{homeworkExamples[s.id]&&<HomeworkProgress assignments={homeworkExamples[s.id]}/>}<TutorStudentTasks key={`${userId}:${s.id}`} client={db} tutorId={userId} studentId={s.id} attempts={attemptRecords} timezone={s.review_timezone||"Australia/Sydney"} courses={courses.filter(c=>enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id))} completed={records.filter(r=>r.student_id===s.id&&r.completed_at).map(r=>r.lesson_id)} lastLessonId={records.filter(r=>r.student_id===s.id).sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id}/></div>)}</div>;
+}
+
+function DemoStudentWorkspace({students,courses,enrolments,records,attemptRecords,db,userId,enrol}:Props){
+ const [studentId,setStudentId]=useState<string|null>(null);
+ const [tab,setTab]=useState<"Homework"|"Courses">("Homework");
+ const [enrolOpen,setEnrolOpen]=useState(false);
+ const [courseId,setCourseId]=useState("");
+ const student=students.find(row=>row.id===studentId);
+ function taskProps(id:string,timezone?:string){
+  const activity=records.filter(row=>row.student_id===id);
+  return {
+   studentId:id,tutorId:userId,client:db,timezone,attempts:attemptRecords,
+   courses:courses.filter(course=>enrolments.some(row=>row.student_id===id&&row.course_id===course.id)),
+   completed:activity.filter(row=>row.completed_at).map(row=>row.lesson_id),
+   lastLessonId:activity.sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id,
+  };
+ }
+ if(!student)return <div className="tutor-student-grid">
+  {students.map(row=>{
+   const name=row.full_name||row.email;
+   const props=taskProps(row.id,row.review_timezone||undefined);
+   return <button type="button" className="student-card tutor-student-link" key={row.id} onClick={()=>{
+    setStudentId(row.id);setTab("Homework");setEnrolOpen(false);setCourseId("");
+   }}>
+    <span className="student-name"><StudentAvatar avatarKey={row.avatar_key} name={name}/><strong>{name}</strong></span>
+    <span className="tutor-student-courses">{props.courses.map(course=>course.title).join(" · ")||"No courses enrolled"}</span>
+    <TutorHomeworkSummary {...props}/>
+   </button>;
+  })}
+  <div className="student-card">
    <div className="student-name">
     <StudentAvatar avatarKey={sampleAlex.avatar_key} name={sampleAlex.full_name}/>
     <div><strong>{sampleAlex.full_name}</strong><small>Sample student</small></div>
    </div>
    <HomeworkProgress assignments={homeworkExamplesByStudent[sampleAlex.id]}/>
-  </div>}
-  {studentProfiles.map(s=><div className="student-card" key={s.id}><div className="student-name"><StudentAvatar avatarKey={s.avatar_key} name={s.full_name||s.email}/><div><strong>{s.full_name||s.email}</strong><small>{s.email}</small></div></div>{courses.map(c=>{const enrolled=enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id);const done=records.filter(r=>r.student_id===s.id&&r.completed_at&&lessons(c).some(l=>l.id===r.lesson_id)).length;return <div className="student-course" key={c.id}><span>{c.title}</span>{enrolled?<span>{done} / {lessons(c).length} lessons complete</span>:<Button variant="outline" onClick={()=>enrol(s.id,c.id)}>Enrol</Button>}</div>})}{homeworkExamples[s.id]&&<HomeworkProgress assignments={homeworkExamples[s.id]}/>}<TutorStudentTasks key={`${userId}:${s.id}`} showHomeworkProgress={showDemoStudent&&s.id===previewStudentB} client={db} tutorId={userId} studentId={s.id} attempts={attemptRecords} timezone={s.review_timezone||"Australia/Sydney"} courses={courses.filter(c=>enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id))} completed={records.filter(r=>r.student_id===s.id&&r.completed_at).map(r=>r.lesson_id)} lastLessonId={records.filter(r=>r.student_id===s.id).sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id}/></div>)}</div>;
+  </div>
+ </div>;
+
+ const name=student.full_name||student.email;
+ const props=taskProps(student.id,student.review_timezone||undefined);
+ const unenrolled=courses.filter(course=>!props.courses.some(enrolled=>enrolled.id===course.id));
+ const next=automaticNextTask(props.courses,props.completed,props.lastLessonId);
+ return <section className="tutor-student-workspace" aria-label={name}>
+  <button type="button" className="back" onClick={()=>setStudentId(null)}>← Students</button>
+  <header className="student-name">
+   <StudentAvatar avatarKey={student.avatar_key} name={name}/>
+   <div><h2>{name}</h2><small>{student.email}</small></div>
+  </header>
+  <nav className="tutor-student-tabs" aria-label="Student sections">
+   {(["Homework","Courses"] as const).map(section=><Button type="button" key={section}
+    variant={tab===section?"default":"outline"} aria-pressed={tab===section} onClick={()=>setTab(section)}>{section}</Button>)}
+  </nav>
+  {tab==="Homework"?<TutorHomeworkWorkspace key={student.id} {...props}/>:<section aria-label="Courses">
+   <div className="next-task-row"><h3>Enrolled courses</h3>
+    {unenrolled.length>0&&<Button variant="outline" aria-expanded={enrolOpen} onClick={()=>setEnrolOpen(!enrolOpen)}>Enrol in a course</Button>}
+   </div>
+   {enrolOpen&&unenrolled.length>0&&<form className="tutor-enrol-form" onSubmit={event=>{
+    event.preventDefault();
+    if(unenrolled.some(course=>course.id===courseId)){enrol(student.id,courseId);setCourseId("");setEnrolOpen(false);}
+   }}>
+    <label>Course<select value={courseId} onChange={event=>setCourseId(event.target.value)}>
+     <option value="">Choose a course</option>{unenrolled.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}
+    </select></label><Button type="submit" disabled={!courseId}>Enrol</Button>
+   </form>}
+   {props.courses.length===0&&<p className="muted">No courses enrolled.</p>}
+   {props.courses.map(course=>{
+    const courseLessons=lessons(course);
+    const done=courseLessons.filter(lesson=>props.completed.includes(lesson.id)).length;
+    return <div className="student-course" key={course.id}><strong>{course.title}</strong><span>{done} / {courseLessons.length} lessons complete</span></div>;
+   })}
+   {next&&<div className="student-course"><strong>Automatic next task</strong><span>{next.lesson.title}</span></div>}
+  </section>}
+ </section>;
 }
 
 // Preview fixtures are display-only in the regular Students view.
