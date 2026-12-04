@@ -1038,3 +1038,27 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
+
+.demo-module-grid {
+  gap: 14px;
+  align-items: start;
+}
+
+.demo-module-grid > .module {
+  min-width: 0;
+}
+
+.demo-module-grid .module-top {
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+
+.demo-module-grid .demo-module-placeholder {
+  cursor: default;
+}
+
+@media (min-width: 1000px) {
+  .demo-module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
