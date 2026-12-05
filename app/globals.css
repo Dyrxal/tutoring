@@ -1200,3 +1200,6 @@
 .announcement-student-choices small{display:block;color:var(--muted-foreground);font-weight:400}
 .announcement-audience .muted,.announcement-audience-label{font-size:13px}
 .announcement-audience-label{color:var(--muted-foreground);margin-inline-start:10px}
+.announcement-moderation{display:grid;gap:8px;margin-top:14px}
+.announcement-moderation-actions{display:flex;flex-wrap:wrap;gap:8px}
+.announcement-moderation p,.announcement-unpublish-status{color:var(--muted-foreground);font-size:13px}
