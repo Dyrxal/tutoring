@@ -4,12 +4,14 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 
-type Announcement={id:string;title:string;body:string;published_at:string;audience_all:boolean};
+type UnpublishAudit={unpublished_at:string|null;unpublished_by:string|null};
+type Announcement={id:string;title:string;body:string;published_at:string;audience_all:boolean}&UnpublishAudit;
 type Student={id:string;role:string;full_name?:string;email?:string;year_level?:string|null};
-const fields="id,title,body,published_at,audience_all";
+const fields="id,title,body,published_at,audience_all,unpublished_at,unpublished_by";
 const feedSize=50;
 const yearLevels=["Year 7","Year 8","Year 9","Year 10","Year 11","Year 12"];
 const formatDate=new Intl.DateTimeFormat("en-AU",{dateStyle:"medium"});
+const formatAuditTime=new Intl.DateTimeFormat("en-AU",{dateStyle:"medium",timeStyle:"short"});
 
 function feedQuery(client:SupabaseClient){
  return client.from("announcements").select(fields)
@@ -29,7 +31,10 @@ export default function Announcements({client,canPublish,students}:{client:Supab
  const [selectedYears,setSelectedYears]=useState<string[]>([]),[selectedStudents,setSelectedStudents]=useState<string[]>([]);
  const [search,setSearch]=useState("");
  const [publishing,setPublishing]=useState(false),[publishError,setPublishError]=useState(""),[published,setPublished]=useState(false);
+ const [unpublishTarget,setUnpublishTarget]=useState<string|null>(null);
+ const [unpublishing,setUnpublishing]=useState(false),[unpublishError,setUnpublishError]=useState(false);
  const sending=useRef(false);
+ const withdrawing=useRef(false);
  const draftId=useRef<string|null>(null);
 
  const hasAudience=audience==="all"||(audience==="targeted"&&(selectedYears.length>0||selectedStudents.length>0));
@@ -68,7 +73,7 @@ export default function Announcements({client,canPublish,students}:{client:Supab
 
  async function loadOlder(){
   const oldest=posts.at(-1);
-  if(!client||!oldest||loadingOlder)return;
+  if(!client||!oldest||loadingOlder||withdrawing.current)return;
   setLoadingOlder(true);
   setOlderError(false);
   try{
@@ -93,7 +98,7 @@ export default function Announcements({client,canPublish,students}:{client:Supab
 
  async function publish(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
-  if(!client||!canPublish||sending.current||loading||!hasAudience||!title.trim()||!body.trim())return;
+  if(!client||!canPublish||sending.current||withdrawing.current||loading||!hasAudience||!title.trim()||!body.trim())return;
   sending.current=true;
   setPublishing(true);
   setPublishError("");
@@ -129,6 +134,27 @@ export default function Announcements({client,canPublish,students}:{client:Supab
   }
  }
 
+ async function unpublish(id:string){
+  if(!client||!canPublish||withdrawing.current||sending.current||loading||loadingOlder||id!==unpublishTarget)return;
+  withdrawing.current=true;
+  setUnpublishing(true);
+  setUnpublishError(false);
+  try{
+   const {data,error}=await client.rpc("unpublish_announcement",{p_id:id}).single<UnpublishAudit>();
+   if(error||!data?.unpublished_at||!data.unpublished_by){
+    setUnpublishError(true);
+    return;
+   }
+   setPosts(current=>current.map(post=>post.id===id?{...post,...data}:post));
+   setUnpublishTarget(null);
+  }catch{
+   setUnpublishError(true);
+  }finally{
+   withdrawing.current=false;
+   setUnpublishing(false);
+  }
+ }
+
  return <div className="announcements-page">
   <div className="heading"><h1>Announcements</h1></div>
   {client&&canPublish&&<form className="announcement-card announcement-form" onSubmit={publish}>
@@ -161,20 +187,42 @@ export default function Announcements({client,canPublish,students}:{client:Supab
     </div>}
     <p className="muted">All tutors can see every announcement.</p>
    </fieldset>
-   <Button type="submit" disabled={loading||loadingOlder||publishing||!hasAudience||!title.trim()||!body.trim()}>{publishing?"Publishing…":"Publish announcement"}</Button>
+   <Button type="submit" disabled={loading||loadingOlder||publishing||unpublishing||!hasAudience||!title.trim()||!body.trim()}>{publishing?"Publishing…":"Publish announcement"}</Button>
    {published&&<p role="status">Announcement published.</p>}
    {publishError&&<p role="alert">{publishError}</p>}
   </form>}
   {loading&&<p role="status">Loading announcements…</p>}
   {loadError&&<div role="alert"><p>Announcements could not be loaded.</p><Button variant="outline" onClick={()=>setReload(current=>current+1)}>Try again</Button></div>}
   {!loading&&!loadError&&posts.length===0&&<p className="announcement-card">No announcements yet.</p>}
-  {posts.map(post=><article className="announcement-card" key={post.id}>
-   <time dateTime={post.published_at}>{formatDate.format(new Date(post.published_at))}</time>
-   {canPublish&&<span className="announcement-audience-label">{post.audience_all?"All students":"Targeted audience"}</span>}
-   <h2>{post.title}</h2>
-   <p>{post.body}</p>
-  </article>)}
+  {posts.map(post=>{
+   const confirming=unpublishTarget===post.id;
+   const actor=post.unpublished_by?students.find(profile=>profile.id===post.unpublished_by):undefined;
+   return <article className="announcement-card" key={post.id}>
+    <time dateTime={post.published_at}>{formatDate.format(new Date(post.published_at))}</time>
+    {canPublish&&<span className="announcement-audience-label">{post.audience_all?"All students":"Targeted audience"}</span>}
+    <h2>{post.title}</h2>
+    {post.unpublished_at?<p className="announcement-unpublish-status" role="status">
+     Unpublished by {actor?.full_name||actor?.email||"a tutor"} on{" "}
+     <time dateTime={post.unpublished_at}>{formatAuditTime.format(new Date(post.unpublished_at))}</time>.
+    </p>:<>
+     <p>{post.body}</p>
+     {canPublish&&<div className="announcement-moderation">
+      {confirming&&<p id={`unpublish-${post.id}`}>Students will no longer see this announcement. Tutors will see who unpublished it and when.</p>}
+      <div className="announcement-moderation-actions">
+       <Button type="button" size="sm" variant={confirming?"destructive":"outline"}
+        disabled={loading||loadingOlder||publishing||unpublishing}
+        aria-describedby={confirming?`unpublish-${post.id}`:undefined}
+        onClick={()=>{if(confirming)void unpublish(post.id);else{setUnpublishTarget(post.id);setUnpublishError(false)}}}>
+        {confirming?(unpublishing?"Unpublishing…":"Confirm unpublish"):"Unpublish"}
+       </Button>
+       {confirming&&<Button type="button" size="sm" variant="ghost" disabled={unpublishing} onClick={()=>{setUnpublishTarget(null);setUnpublishError(false)}}>Cancel</Button>}
+      </div>
+      {confirming&&unpublishError&&<p role="alert">Unpublishing could not be confirmed. Please try again.</p>}
+     </div>}
+    </>}
+   </article>;
+  })}
   {olderError&&<p role="alert">Older announcements could not be loaded.</p>}
-  {hasOlder&&!loading&&!loadError&&<Button type="button" variant="outline" disabled={loadingOlder||publishing} onClick={()=>void loadOlder()}>{loadingOlder?"Loading…":olderError?"Retry loading older announcements":"Load older announcements"}</Button>}
+  {hasOlder&&!loading&&!loadError&&<Button type="button" variant="outline" disabled={loadingOlder||publishing||unpublishing} onClick={()=>void loadOlder()}>{loadingOlder?"Loading…":olderError?"Retry loading older announcements":"Load older announcements"}</Button>}
  </div>;
 }
