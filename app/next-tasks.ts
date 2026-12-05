@@ -68,4 +68,10 @@ export async function removeExtraTask(client:SupabaseClient,tutorId:string,id:st
  const {data,error}=await client.rpc(manuallyClear?"clear_student_lesson_task":"remove_student_lesson_task",{p_tutor_id:tutorId,p_id:id});
  if(error||!data)throw new Error(taskSaveError(error));return data as ExtraTask;
 }
+export type HomeworkEdit="restore"|"add_optional";
+export async function editHomeworkAssignment(client:SupabaseClient,tutorId:string,id:string,action:HomeworkEdit){
+ const {data,error}=await client.rpc("edit_homework_assignment",{p_tutor_id:tutorId,p_id:id,p_action:action});
+ if(error||!data)throw new Error(taskSaveError(error));
+ return data as ExtraTask;
+}
 export function mergeExtraTasks(rows:ExtraTask[],saved:ExtraTask[]){const byId=new Map(rows.map(row=>[row.id,row]));for(const row of saved)byId.set(row.id,row);return [...byId.values()];}
