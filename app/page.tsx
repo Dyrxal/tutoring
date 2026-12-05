@@ -8,6 +8,8 @@ import {Progress} from "@/components/ui/progress";
 import PdfViewer from "./PdfViewer";
 import NewCourseButton from "./NewCourseButton";
 import PasswordRecovery from "./PasswordRecovery";
+import AccountPasswordForm from "./AccountPasswordForm";
+import {maskAccountEmail} from "./account-email";
 import {readAuthCallbackError,readRecoveryEntry,recoveryIdentity} from "./password-recovery";
 import QuestionImage from "./QuestionImage";
 import {FormattedQuestionDisplay,FormattedQuestionPrompt} from "./QuestionFormatting";
@@ -171,7 +173,8 @@ export default function Home(){
  const questionHelp=(q:Q)=>lessonFlow.practice_help?.[q.id];
  const pct=(c:Course)=>lessons(c).length?Math.round(100*lessons(c).filter(l=>completed.includes(l.id)).length/lessons(c).length):0;
  const currentProfile=students.find(s=>s.id===userId);
- const emailPrefix=session?.user?.email?.split("@")[0];
+ const accountEmail=page==="Account"?maskAccountEmail(session?.user?.email):"";
+ const emailPrefix=(page==="Account"?accountEmail:session?.user?.email)?.split("@")[0];
  const sidebarProfileName=currentProfile?.full_name?.trim().replace(/(?:\s+[-–—]\s*student|\s+\(student\))$/i,"");
  const sidebarName=isTutor?(emailPrefix||"Preview account"):(sidebarProfileName||emailPrefix||"Student");
  const recentDashboardTask=last?visible.flatMap(c=>c.modules.flatMap(chapter=>chapter.lessons.map(lesson=>({course:c,chapter,lesson})))).find(task=>task.lesson.id===last):undefined;
@@ -800,7 +803,8 @@ export default function Home(){
    :<p>{activityLoadError?"Your enrolment could not be checked.":"Checking your course enrolment…"}</p>}</div>
   {(enrolmentChecked||activityLoadError)&&<Button variant="outline" onClick={()=>void load()}>{enrolmentChecked?"Check again":"Try again"}</Button>}
  </section>}
- <div className="account-card" data-proximity-glow={isTutor?undefined:""}>{isTutor?<span className="avatar">T</span>:<StudentAvatar avatarKey={students.find(s=>s.id===userId)?.avatar_key} name={students.find(s=>s.id===userId)?.full_name||session?.user?.email}/>}<div><strong>{students.find(s=>s.id===userId)?.full_name||session?.user?.email||"Preview account"}</strong><p>{isTutor?"Tutor":students.find(s=>s.id===userId)?.year_level||"Student"}</p></div></div>{!isTutor&&<section className="appearance-card" data-proximity-glow="" aria-labelledby="appearance-heading"><div><h2 id="appearance-heading">Appearance</h2><p>Choose the study view that feels right for you.</p></div><label htmlFor="student-theme">Colour scheme<select id="student-theme" value={studentTheme} onChange={event=>updateStudentTheme(event.target.value as "light"|"midnight")}><option value="light">Classic light</option><option value="midnight">Midnight study</option></select></label></section>}{!isTutor&&<StudentProfileEditor key={students.find(s=>s.id===userId)?.id||"student-profile"} profile={students.find(s=>s.id===userId)} onSave={saveStudentProfile}/ >}{db?<Button variant="outline" onClick={()=>db.auth.signOut()}>Sign out</Button>:<p className="muted">Preview changes last only while this page is open. Connect Supabase for real accounts and saved progress.</p>}</>}
+ <div className="account-card" data-proximity-glow={isTutor?undefined:""}>{isTutor?<span className="avatar">T</span>:<StudentAvatar avatarKey={currentProfile?.avatar_key} name={currentProfile?.full_name||"Student"}/>}<div><strong>{currentProfile?.full_name||(db?(isTutor?"Tutor account":"Student account"):"Preview account")}</strong><p>{isTutor?"Tutor":currentProfile?.year_level||"Student"}</p>{accountEmail&&<p className="break-all"><strong>Email</strong> {accountEmail}</p>}</div></div>{!isTutor&&<section className="appearance-card" data-proximity-glow="" aria-labelledby="appearance-heading"><div><h2 id="appearance-heading">Appearance</h2><p>Choose the study view that feels right for you.</p></div><label htmlFor="student-theme">Colour scheme<select id="student-theme" value={studentTheme} onChange={event=>updateStudentTheme(event.target.value as "light"|"midnight")}><option value="light">Classic light</option><option value="midnight">Midnight study</option></select></label></section>}{!isTutor&&<StudentProfileEditor key={students.find(s=>s.id===userId)?.id||"student-profile"} profile={students.find(s=>s.id===userId)} onSave={saveStudentProfile}/ >}{db&&url&&key&&<AccountPasswordForm key={userId} client={db} backendUrl={url} publicKey={key} userId={userId}/>}
+ {db?<Button variant="outline" onClick={()=>db.auth.signOut()}>Sign out</Button>:<p className="muted">Preview changes last only while this page is open. Connect Supabase for real accounts and saved progress.</p>}</>}
  </main></div>{!accountOnly&&viewing&&db&&<PdfViewer client={db} path={viewing.path} title={viewing.title} onClose={()=>setViewing(null)}/>}</div>
 }
 function Heading({eyebrow,title,description}:{eyebrow:string;title:string;description?:string}){return <div className="heading"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1>{description&&<p>{description}</p>}</div>}
