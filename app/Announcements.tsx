@@ -165,7 +165,7 @@ export default function Announcements({client,canPublish,students}:{client:Supab
     <legend>Audience</legend>
     <label className="announcement-choice"><input type="radio" name="announcement-audience" required checked={audience==="all"} onChange={()=>{editDraft();setAudience("all")}}/>All students</label>
     <label className="announcement-choice"><input type="radio" name="announcement-audience" checked={audience==="targeted"} onChange={()=>{editDraft();setAudience("targeted")}}/>Choose year levels or students</label>
-    {audience==="all"&&<p className="muted">Visible to every student account, including future sign-ups.</p>}
+    {audience==="all"&&<p className="muted">Visible to all enrolled students, including students who enrol later.</p>}
     {audience==="targeted"&&<div className="announcement-audience-targets">
      <fieldset>
       <legend>Year levels</legend>
@@ -185,7 +185,7 @@ export default function Announcements({client,canPublish,students}:{client:Supab
      </fieldset>
      {hasAudience&&<p className="muted" role="status">Audience includes {recipientsSummary}.</p>}
     </div>}
-    <p className="muted">All tutors can see every announcement.</p>
+    <p className="muted">Students need a course enrolment to read announcements. All tutors can see every announcement.</p>
    </fieldset>
    <Button type="submit" disabled={loading||loadingOlder||publishing||unpublishing||!hasAudience||!title.trim()||!body.trim()}>{publishing?"Publishing…":"Publish announcement"}</Button>
    {published&&<p role="status">Announcement published.</p>}
