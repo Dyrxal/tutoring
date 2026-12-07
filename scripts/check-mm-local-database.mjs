@@ -195,6 +195,66 @@ function graphChoiceGrading(name) {
     pass('graph-choice-grading', 'All three Year 9 4A graph choices round-trip in lesson and review. Retry, ordinary choice and short-answer grading preserved');
 }
 
+function verifiedProgress(name) {
+    const moduleId = 'b1111111-1111-4111-8111-111111111111';
+    const lessonId = randomUUID(), structuredId = randomUUID();
+    const core = Array.from({length:8}, () => randomUUID());
+    const optional = randomUUID(), structuredQuestion = randomUUID();
+    const idsByPosition = [ ...core, optional ];
+    sql(name, `BEGIN;
+      INSERT INTO public.lessons(id,module_id,title,lesson_flow) VALUES
+       ('${lessonId}','${moduleId}','Unregistered practice','{}'),
+       ('${structuredId}','${moduleId}','Incomplete structured practice','{"template":{"version":1}}');
+      INSERT INTO public.questions(id,lesson_id,prompt,options,correct_index,position) VALUES
+       ${idsByPosition.map((id, position) => `('${id}','${lessonId}','Question ${position + 1}','["A","B","C","D"]',2,${position})`).join(',\n')},
+       ('${structuredQuestion}','${structuredId}','A short answer','{"kind":"short_answer","accepted":["1/2"]}',0,0);
+      SET LOCAL ROLE authenticated;
+      SET LOCAL request.jwt.claim.sub='${ids.student}';
+      DO $test$
+      DECLARE saved public.lesson_progress%rowtype; recorded_at timestamptz;
+      BEGIN
+       INSERT INTO public.lesson_progress(student_id,lesson_id) VALUES ('${ids.student}','${lessonId}');
+       BEGIN
+        INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct)
+         VALUES ('${ids.student}','${core[0]}',0,true);
+        RAISE EXCEPTION 'Ungraded lesson accepted a mismatched result';
+       EXCEPTION WHEN serialization_failure THEN NULL;
+       END;
+       INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct)
+        SELECT '${ids.student}',question_id,0,false
+        FROM unnest(ARRAY[${[...core.slice(0,7),core[0],optional].map(id => `'${id}'::uuid`).join(',')}]) AS question_id;
+       BEGIN
+        UPDATE public.lesson_progress SET completed_at=now() WHERE lesson_id='${lessonId}';
+        RAISE EXCEPTION 'Completion accepted with a core question missing';
+       EXCEPTION WHEN invalid_parameter_value THEN NULL;
+       END;
+       INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct)
+        VALUES ('${ids.student}','${core[7]}',2,true);
+       INSERT INTO public.lesson_progress(student_id,lesson_id,completed_at)
+        VALUES ('${ids.student}','${lessonId}','2000-01-01T00:00:00Z')
+        ON CONFLICT (student_id,lesson_id) DO UPDATE SET completed_at=excluded.completed_at
+        RETURNING * INTO saved;
+       IF saved.completed_at IS DISTINCT FROM now() THEN RAISE EXCEPTION 'Server completion time was not used'; END IF;
+       recorded_at:=saved.completed_at;
+       INSERT INTO public.lesson_progress(student_id,lesson_id,last_accessed_at)
+        VALUES ('${ids.student}','${lessonId}',now())
+        ON CONFLICT (student_id,lesson_id) DO UPDATE SET last_accessed_at=excluded.last_accessed_at
+        RETURNING * INTO saved;
+       IF saved.completed_at IS DISTINCT FROM recorded_at THEN RAISE EXCEPTION 'Reopening changed completion time'; END IF;
+
+       INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct,response_text)
+        VALUES ('${ids.student}','${structuredQuestion}',0,true,'0.5');
+       BEGIN
+        INSERT INTO public.lesson_progress(student_id,lesson_id,completed_at)
+         VALUES ('${ids.student}','${structuredId}',now());
+        RAISE EXCEPTION 'Incomplete structured lesson was marked complete';
+       EXCEPTION WHEN invalid_parameter_value THEN NULL;
+       END;
+      END $test$;
+      ROLLBACK;`);
+    pass('verified-progress', 'Unregistered answers are graded. Completion requires each core question, uses server time and survives reopening');
+}
+
 // Exercise the staged owner-only package on the same disposable synthetic source.
 function ownerPermissions(name) {
     const forward = read('docs/mm-launch/owner-content.forward.sql');
@@ -387,6 +447,11 @@ try {
     const beforeGraphGrading = baseline(source);
     sql(source, read('supabase/migrations/20261207081114_graph_choice_grading.sql'));
     assert.deepEqual(baseline(source), beforeGraphGrading);
+    graphChoiceGrading(source);
+    const beforeVerifiedProgress = baseline(source);
+    sql(source, read('supabase/migrations/20261207082514_verify_student_practice_and_completion.sql'));
+    assert.deepEqual(baseline(source), beforeVerifiedProgress);
+    verifiedProgress(source);
     graphChoiceGrading(source);
     checks.push({ id: 'synthetic-manifest', status: 'passing', detail: manifest });
 } catch (e) { failure = String(e.stack || e); checks.push({ id: 'exercise', status: 'failing', detail: failure }); }
