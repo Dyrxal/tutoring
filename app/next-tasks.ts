@@ -21,8 +21,11 @@ export function automaticNextTask(courses:TaskCourse[],completed:string[],lastLe
  // Resume the last-used course, taking its first unfinished practice lesson in order.
  return tasks.find(t=>t.course.id===preferred&&!done.has(t.lesson.id))||tasks.find(t=>!done.has(t.lesson.id));
 }
+export function requiredTaskQuestions(lesson:TaskLesson,scope:QuestionScope){
+ return scope==="all"?lesson.questions:lesson.questions.slice(0,8);
+}
 export function questionRequirement(lesson:TaskLesson,scope:QuestionScope,studentId:string,attempts:TaskAttempt[]){
- const required=scope==="all"?lesson.questions:lesson.questions.slice(0,8);
+ const required=requiredTaskQuestions(lesson,scope);
  const answered=new Set(attempts.filter(attempt=>attempt.student_id===studentId&&(attempt.attempt_context??"lesson")==="lesson").map(attempt=>attempt.question_id));
  const answeredCount=required.filter(question=>answered.has(question.id)).length;
  return {requiredCount:required.length,answeredCount,completed:required.length>0&&answeredCount===required.length};
