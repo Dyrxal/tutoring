@@ -1,6 +1,6 @@
 "use client";
 
-import {useId,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {coordinate,curveFromPlot,decodePlot,encodePlot,evaluatePolynomial,plotTargets,type GraphPlotSpec,type Point,type Polynomial} from "./graph-plot";
 import MathText from "./MathText";
@@ -18,23 +18,73 @@ type Props = {
 
 const displayPoint=([x,y]:Point)=>`(${x}, ${y})`;
 const samePoint=([x,y]:Point,[a,b]:Point)=>x===a&&y===b;
-const ticks=(min:number,max:number,step:number)=>Array.from({length:Math.floor((max-min)/step)+1},(_,i)=>min+i*step);
+const tickLabel=(value:number)=>Math.abs(value)>=1e4?value.toExponential().replace("+",""):value;
+type Bounds = [xMin:number,xMax:number,yMin:number,yMax:number];
 
-function CoordinateGrid({plot,points,studentCurve,showAnswer}:{
+function comparisonBounds(plot:GraphPlotSpec,points:Point[]):Bounds {
+ const xs=points.map(point=>point[0]),ys=points.map(point=>point[1]);
+ const left=Math.min(0,...xs),right=Math.max(0,...xs),bottom=Math.min(0,...ys),top=Math.max(0,...ys);
+ const width=plot.xRange[1]-plot.xRange[0],height=plot.yRange[1]-plot.yRange[0];
+ // Use the same zoom on both axes, with room around the outer points.
+ const zoom=Math.max(.8,(right-left)/(.8*width),(top-bottom)/(.8*height));
+ return [(left+right-width*zoom)/2,(left+right+width*zoom)/2,(bottom+top-height*zoom)/2,(bottom+top+height*zoom)/2];
+}
+
+function useAnimatedBounds([xMin,xMax,yMin,yMax]:Bounds){
+ const [bounds,setBounds]=useState<Bounds>([xMin,xMax,yMin,yMax]);
+ const current=useRef(bounds);
+ useEffect(()=>{
+  const from=current.current,to:Bounds=[xMin,xMax,yMin,yMax];
+  if(from.every((value,i)=>value===to[i]))return;
+  const update=(next:Bounds)=>{current.current=next;setBounds(next)};
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){update(to);return}
+  const start=performance.now();
+  let frame=requestAnimationFrame(function move(now){
+   const progress=Math.min(1,(now-start)/760);
+   const eased=(1-Math.cos(Math.PI*progress))/2;
+   update(progress===1?to:from.map((value,i)=>value+(to[i]-value)*eased) as Bounds);
+   if(progress<1)frame=requestAnimationFrame(move);
+  });
+  return ()=>cancelAnimationFrame(frame);
+ },[xMin,xMax,yMin,yMax]);
+ return bounds;
+}
+
+function ticks(min:number,max:number,baseStep:number){
+ const ratio=Math.max(1,(max-min)/(10*baseStep));
+ const magnitude=10**Math.floor(Math.log10(ratio));
+ const stride=([1,2,5,10].find(value=>value*magnitude>=ratio)??10)*magnitude;
+ const step=baseStep*stride,first=Math.ceil(min/step);
+ return Array.from({length:Math.floor(max/step)-first+1},(_,i)=>Number(((first+i)*step).toPrecision(10)));
+}
+
+function CoordinateGrid({plot,points,studentCurve,showAnswer,comparison}:{
  plot:GraphPlotSpec;
  points:Point[];
  studentCurve:Polynomial|null;
  showAnswer:boolean;
+ comparison:Bounds|null;
 }){
  const id=useId();
- const [xMin,xMax]=plot.xRange,[yMin,yMax]=plot.yRange;
+ const [xMin,xMax,yMin,yMax]=useAnimatedBounds(comparison??[...plot.xRange,...plot.yRange]);
  const left=41,right=404,top=16,bottom=262;
  const x=(value:number)=>left+(value-xMin)*(right-left)/(xMax-xMin);
  const y=(value:number)=>bottom-(value-yMin)*(bottom-top)/(yMax-yMin);
- const path=(curve:Polynomial)=>Array.from({length:121},(_,i)=>{
-  const t=xMin+(xMax-xMin)*i/120;
-  return `${i?"L":"M"}${x(t).toFixed(2)},${y(evaluatePolynomial(curve,t)).toFixed(2)}`;
- }).join(" ");
+ const path=(curve:Polynomial)=>{
+  const [a,b]=curve;
+  let start=xMin,end=xMax;
+  if(a!==0){
+   const vertex=-b/(2*a);
+   const limit=((a>0?yMax:yMin)-evaluatePolynomial(curve,vertex))/a;
+   if(limit<=0)return "";
+   const reach=Math.sqrt(limit);
+   start=Math.max(start,vertex-reach);end=Math.min(end,vertex+reach);
+   if(start>=end)return "";
+  }
+  const mid=(start+end)/2,first=evaluatePolynomial(curve,start),last=evaluatePolynomial(curve,end);
+  const control=2*evaluatePolynomial(curve,mid)-(first+last)/2;
+  return `M${x(start)},${y(first)} Q${x(mid)},${y(control)} ${x(end)},${y(last)}`;
+ };
  return <figure className="graph-plot-figure">
   <svg viewBox="0 0 428 290" role="img" aria-labelledby={`${id}-title ${id}-desc`}>
    <title id={`${id}-title`}>Coordinate grid</title>
@@ -42,11 +92,11 @@ function CoordinateGrid({plot,points,studentCurve,showAnswer}:{
    <defs><clipPath id={`${id}-plot`}><rect x={left} y={top} width={right-left} height={bottom-top}/></clipPath></defs>
    {ticks(xMin,xMax,plot.xStep??1).map(tick=><g key={tick}>
     <line x1={x(tick)} y1={top} x2={x(tick)} y2={bottom} className={tick===0?"graph-plot-axis":"graph-plot-grid"}/>
-    <text x={x(tick)} y={bottom+17} textAnchor="middle" className="graph-plot-tick">{tick}</text>
+    <text x={x(tick)} y={bottom+17} textAnchor="middle" className="graph-plot-tick">{tickLabel(tick)}</text>
    </g>)}
    {ticks(yMin,yMax,plot.yStep).map(tick=><g key={tick}>
     <line x1={left} y1={y(tick)} x2={right} y2={y(tick)} className={tick===0?"graph-plot-axis":"graph-plot-grid"}/>
-    <text x={left-8} y={y(tick)+4} textAnchor="end" className="graph-plot-tick">{tick}</text>
+    <text x={left-8} y={y(tick)+4} textAnchor="end" className="graph-plot-tick">{tickLabel(tick)}</text>
    </g>)}
    <text x={right+9} y={y(0)-6} className="graph-plot-axisName">x</text>
    <text x={x(0)+8} y={top+13} className="graph-plot-axisName">y</text>
@@ -80,6 +130,7 @@ export default function GraphPlotPractice({plot,result,tutor,disabled=false,expl
  const inconsistent=!result?.correct&&curve&&points.some(([x,y])=>Math.abs(evaluatePolynomial(curve,x)-y)>.025);
  const outside=points.some(([x,y])=>x<plot.xRange[0]||x>plot.xRange[1]||y<plot.yRange[0]||y>plot.yRange[1]);
  const expected=targets.map(({point})=>point);
+ const comparison=submitted?comparisonBounds(plot,[...submitted,...expected]):null;
  const untakenRoots=expected.slice(0,targets.filter(target=>target.intercept).length);
  const chosenRootMatches=submitted?.slice(0,untakenRoots.length).map(point=>{
   const index=untakenRoots.findIndex(root=>samePoint(point,root));
@@ -88,8 +139,8 @@ export default function GraphPlotPractice({plot,result,tutor,disabled=false,expl
   return true;
  });
  return <div className="graph-plot-widget" data-graph-plot="true">
-  <CoordinateGrid plot={plot} points={points} studentCurve={curve} showAnswer={tutor||!!result}/>
-  {outside&&<p className="graph-plot-hint">Some entered points are outside the grid.</p>}
+  <CoordinateGrid plot={plot} points={points} studentCurve={curve} showAnswer={tutor||!!result} comparison={comparison}/>
+  {!result&&outside&&<p className="graph-plot-hint">Some entered points are outside the grid.</p>}
   {!tutor&&!result&&<form className="graph-plot-form" onSubmit={async event=>{
    event.preventDefault();
    if(disabled||busy||entered.some(point=>point===null))return;
