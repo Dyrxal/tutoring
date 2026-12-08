@@ -30,6 +30,15 @@ function comparisonBounds(plot:GraphPlotSpec,points:Point[]):Bounds {
  return [(left+right-width*zoom)/2,(left+right+width*zoom)/2,(bottom+top-height*zoom)/2,(bottom+top+height*zoom)/2];
 }
 
+function interpolateAxis(fromMin:number,fromMax:number,toMin:number,toMax:number,progress:number):Point {
+ // Ease the visible scale and offset so large zooms also start gently.
+ const before=(1-progress)/(fromMax-fromMin),after=progress/(toMax-toMin);
+ const scale=before+after,min=(before*fromMin+after*toMin)/scale;
+ return [min,min+1/scale];
+}
+
+const reducedMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function useAnimatedBounds([xMin,xMax,yMin,yMax]:Bounds){
  const [bounds,setBounds]=useState<Bounds>([xMin,xMax,yMin,yMax]);
  const current=useRef(bounds);
@@ -37,12 +46,15 @@ function useAnimatedBounds([xMin,xMax,yMin,yMax]:Bounds){
   const from=current.current,to:Bounds=[xMin,xMax,yMin,yMax];
   if(from.every((value,i)=>value===to[i]))return;
   const update=(next:Bounds)=>{current.current=next;setBounds(next)};
-  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){update(to);return}
+  if(reducedMotion()){update(to);return}
   const start=performance.now();
   let frame=requestAnimationFrame(function move(now){
    const progress=Math.min(1,(now-start)/760);
    const eased=(1-Math.cos(Math.PI*progress))/2;
-   update(progress===1?to:from.map((value,i)=>value+(to[i]-value)*eased) as Bounds);
+   update(progress===1?to:[
+    ...interpolateAxis(from[0],from[1],xMin,xMax,eased),
+    ...interpolateAxis(from[2],from[3],yMin,yMax,eased)
+   ]);
    if(progress<1)frame=requestAnimationFrame(move);
   });
   return ()=>cancelAnimationFrame(frame);
@@ -117,6 +129,13 @@ function CoordinateGrid({plot,points,studentCurve,showAnswer,comparison}:{
 
 export default function GraphPlotPractice({plot,result,tutor,disabled=false,explanation,onAnswer,onRetry}:Props){
  const id=useId();
+ const widget=useRef<HTMLDivElement>(null);
+ const submittedHere=useRef(false);
+ useEffect(()=>{
+  if(!result||!submittedHere.current)return;
+  submittedHere.current=false;
+  widget.current?.querySelector("figure")?.scrollIntoView({block:"nearest",behavior:reducedMotion()?"instant":"smooth"});
+ },[result]);
  const targets=plotTargets(plot);
  const [draft,setDraft]=useState(()=>targets.map(()=>["",""]));
  const [busy,setBusy]=useState(false);
@@ -138,12 +157,13 @@ export default function GraphPlotPractice({plot,result,tutor,disabled=false,expl
   untakenRoots.splice(index,1);
   return true;
  });
- return <div className="graph-plot-widget" data-graph-plot="true">
+ return <div ref={widget} className="graph-plot-widget" data-graph-plot="true">
   <CoordinateGrid plot={plot} points={points} studentCurve={curve} showAnswer={tutor||!!result} comparison={comparison}/>
   {!result&&outside&&<p className="graph-plot-hint">Some entered points are outside the grid.</p>}
   {!tutor&&!result&&<form className="graph-plot-form" onSubmit={async event=>{
    event.preventDefault();
    if(disabled||busy||entered.some(point=>point===null))return;
+   submittedHere.current=true;
    setBusy(true);
    try{await onAnswer(encodePlot(plot,entered as Point[]))}finally{setBusy(false)}
   }}>
