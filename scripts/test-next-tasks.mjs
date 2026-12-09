@@ -86,3 +86,24 @@ test('homework choices exclude completed topics even when optional questions rem
  assert.deepEqual(Array.from(available,task=>task.lesson.id),['d','e']);
  assert.deepEqual(Array.from(api.availableHomeworkTopics(courses,[],new Set(),'other',attempts),task=>task.lesson.id),['a','b','c','d','e']);
 });
+
+test('weekly leaderboard rewards a first attempt and assigned homework once per lesson',()=>{
+ const {weeklyLeaderboardPoints}=load('app/student-leaderboard.ts');
+ const points=weeklyLeaderboardPoints({
+  studentId:'s',courses,now:new Date('2026-12-09T04:00:00Z'),
+  attempts:[
+   {student_id:'s',question_id:'a-q0',attempted_at:'2026-12-06T13:01:00Z'},
+   {student_id:'s',question_id:'a-q0',attempted_at:'2026-12-07T01:00:00Z'},
+   {student_id:'s',question_id:'a-q1',attempted_at:'2026-12-06T12:59:00Z'},
+   {student_id:'s',question_id:'a-q1',attempted_at:'2026-12-07T03:00:00Z'},
+   {student_id:'s',question_id:'a-q2',attempt_context:'scheduled_review',attempted_at:'2026-12-07T03:00:00Z'},
+   {student_id:'other',question_id:'a-q3',attempted_at:'2026-12-07T03:00:00Z'},
+  ],
+  progress:[{student_id:'s',lesson_id:'a',completed_at:'2026-12-08T00:00:00Z'}],
+  assignments:[extra('first','a'),extra('duplicate','a'),extra('other','b',{student_id:'other'})],
+ });
+ assert.equal(points.weekStart,'2026-12-07');
+ assert.equal(points.practiceCount,1);
+ assert.equal(points.homeworkCount,1);
+ assert.equal(points.total,30);
+});
