@@ -107,3 +107,18 @@ test('weekly leaderboard rewards a first attempt and assigned homework once per 
  assert.equal(points.homeworkCount,1);
  assert.equal(points.total,30);
 });
+
+test('demo shop awards tokens by place and charges each collectible once',()=>{
+ const {weeklyShopPrizes,demoShopCredit,shopBalance,purchaseShopItem,readShopCollection}=load('app/student-shop.ts');
+ assert.deepEqual(Array.from(weeklyShopPrizes),[30,20,10]);
+ assert.equal(demoShopCredit,30);
+ assert.equal(shopBalance([]),30);
+ const first=purchaseShopItem([], 'rocket');
+ assert.equal(first.status,'purchased');
+ assert.equal(shopBalance(first.collection),10);
+ assert.equal(purchaseShopItem(first.collection,'rocket').status,'owned');
+ assert.equal(purchaseShopItem(first.collection,'owl').status,'insufficient');
+ assert.equal(shopBalance(purchaseShopItem(first.collection,'star').collection),0);
+ assert.deepEqual(Array.from(readShopCollection('["rocket","rocket","unknown"]')),['rocket']);
+ assert.deepEqual(Array.from(readShopCollection('invalid')),[]);
+});

@@ -61,3 +61,20 @@
 @media (prefers-reduced-motion: reduce) {
   .leaderboard-progress [data-slot="progress-indicator"] { transition: none; }
 }
+
+.shop-prizes { margin-top: 18px; }
+.shop-prizes ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; list-style: none; margin: 0 0 12px; padding: 0; }
+.shop-prizes li { display: flex; align-items: center; gap: 8px; background: var(--board-tint); color: var(--board-accent); border-radius: 8px; padding: 10px; font-size: .875rem; }
+.shop-prizes li strong { margin-inline-start: auto; }
+.shop-wallet { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.shop-wallet p, .shop-item p { color: var(--muted-foreground); margin: 7px 0 0; }
+.shop-catalogue { margin-top: 23px; }
+.shop-catalogue > header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.shop-catalogue h2 { font-size: 1.125rem; margin: 0; }
+.shop-catalogue > header span { font-size: .875rem; color: var(--muted-foreground); }
+.shop-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 13px; }
+.shop-item { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+.shop-item h3 { font-size: 1rem; margin: 12px 0 0; }
+.shop-item-footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; width: 100%; margin-top: auto; padding-top: 16px; font-size: .875rem; }
+.shop-item-footer > span, .shop-owned { color: var(--board-accent); font-weight: 650; }
+.shop-feedback { margin-top: 13px; }

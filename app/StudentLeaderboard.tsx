@@ -1,12 +1,14 @@
 "use client";
 
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {ArrowRight,CalendarDays,ClipboardCheck,Crown,PenLine,Target} from "lucide-react";
+import {ArrowRight,CalendarDays,ClipboardCheck,Coins,Crown,PenLine,Target} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Progress} from "@/components/ui/progress";
 import {useExtraTasks} from "./NextTasks";
 import {StudentAvatar} from "./StudentAvatar";
 import {homeworkPointValue,practicePointValue,weeklyLeaderboardPoints,weeklyPointGoal} from "./student-leaderboard";
+
+import {weeklyShopPrizes} from "./student-shop";
 
 const sampleClassmates=[
  {id:"mia",name:"Mia",avatar:"rocket",score:85},
@@ -25,9 +27,10 @@ type Props=Omit<Parameters<typeof weeklyLeaderboardPoints>[0],"assignments"|"now
  onRetryProgress:()=>void;
  onPractice?:()=>void;
  onHomework:()=>void;
+ onShop:()=>void;
 };
 
-export default function StudentLeaderboard({client,avatar,ready,progressError,onRetryProgress,onPractice,onHomework,...activity}:Props){
+export default function StudentLeaderboard({client,avatar,ready,progressError,onRetryProgress,onPractice,onHomework,onShop,...activity}:Props){
  const {rows,loading,error,reload}=useExtraTasks(client,activity.studentId,activity.studentId);
  const points=weeklyLeaderboardPoints({...activity,assignments:rows});
  const pending=loading||!ready;
@@ -79,5 +82,12 @@ export default function StudentLeaderboard({client,avatar,ready,progressError,on
     </div>
    </section>
   </div>
+  <section className="leaderboard-ranking shop-prizes" aria-labelledby="shop-prizes-heading">
+   <header><h2 id="shop-prizes-heading">Weekly shop prizes</h2><Button variant="outline" size="sm" onClick={onShop}>Open shop</Button></header>
+   <ol>{weeklyShopPrizes.map((tokens,index)=><li key={tokens}>
+    <Coins size={17} aria-hidden="true"/><span>{["1st place","2nd place","3rd place"][index]}</span><strong>{tokens} tokens</strong>
+   </li>)}</ol>
+   <p className="leaderboard-reset">These are demo prizes. Try spending a sample award in the shop.</p>
+  </section>
  </div>;
 }
