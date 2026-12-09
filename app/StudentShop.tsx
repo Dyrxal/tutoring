@@ -68,7 +68,7 @@ export default function StudentShop({avatarKey}:{avatarKey?:string|null}){
    <section className="shop-catalog" aria-labelledby="shop-catalog-heading">
     <h2 className="sr-only" id="shop-catalog-heading">Browse rewards</h2>
     <div className="shop-filters" role="group" aria-label="Reward categories">
-     {(["All rewards",...categories] as const).map(label=><Button key={label} type="button" size="sm" variant={category===label?"default":"outline"}
+     {(["All rewards",...categories] as const).map(label=><Button key={label} type="button" size="sm" variant="outline"
       aria-pressed={category===label} onClick={()=>setCategory(label)}>{label}</Button>)}
     </div>
     <ul className="shop-rewards">

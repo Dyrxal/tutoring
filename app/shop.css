@@ -39,6 +39,8 @@
 
 .shop-catalog { grid-area: catalog; margin: 0; }
 .shop-filters { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 15px; }
+.shop-filters [data-slot="button"] { color: var(--foreground); background: var(--card); border-color: var(--border); box-shadow: none; }
+.shop-filters [data-slot="button"]:hover, .shop-filters [aria-pressed="true"] { color: var(--shop-accent); background: var(--shop-blue-tint); border-color: var(--shop-accent); }
 .shop-rewards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
 .shop-reward { display: flex; min-width: 0; flex-direction: column; padding: 13px; border: 1px solid var(--border); border-radius: 13px; background: var(--card); }
 .shop-reward[data-selected] { border-color: var(--shop-accent); }
