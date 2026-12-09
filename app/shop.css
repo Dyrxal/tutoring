@@ -1,0 +1,84 @@
+.student-shop {
+  --shop-accent: #1d4e91;
+  --shop-violet: #6440a2;
+  --shop-violet-tint: #f1e9ff;
+  --shop-blue: #245b99;
+  --shop-blue-tint: #e7f1ff;
+  --shop-mint: #1c664f;
+  --shop-mint-tint: #e2f5ee;
+  --shop-gold: #88551c;
+  --shop-gold-tint: #fff1cf;
+  max-width: 1080px;
+  margin-inline: auto;
+  color: var(--foreground);
+}
+
+[data-student-theme="midnight"] .student-shop {
+  --shop-accent: #b4d6ff;
+  --shop-violet: #dec8ff;
+  --shop-violet-tint: #382d4c;
+  --shop-blue: #b2d7ff;
+  --shop-blue-tint: #213850;
+  --shop-mint: #a9e8cd;
+  --shop-mint-tint: #203e36;
+  --shop-gold: #ffdb92;
+  --shop-gold-tint: #45351c;
+}
+
+.shop-heading { margin-bottom: 24px; }
+.shop-heading h1 { font-size: 2.25rem; line-height: 1.13; letter-spacing: -.035em; margin: 0 0 7px; }
+.shop-heading p, .shop-preview > p { margin: 0; color: var(--muted-foreground); }
+.shop-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(255px, 27%); grid-template-areas: "catalog preview"; align-items: start; gap: 20px; }
+.shop-preview { grid-area: preview; position: sticky; top: 20px; border: 1px solid var(--border); background: var(--card); padding: 16px; border-radius: 14px; }
+.shop-preview > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.shop-preview h2 { font-size: 1.0625rem; line-height: 1.28; margin: 0; }
+.shop-preview > p { font-size: .8125rem; margin-top: 11px; }
+.shop-preview-row { display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--background); }
+.shop-preview-name { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.shop-preview-name > strong, .shop-name-example { display: flex; align-items: center; gap: 7px; }
+
+.shop-catalog { grid-area: catalog; margin: 0; }
+.shop-filters { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 15px; }
+.shop-filters [data-slot="button"] { color: var(--foreground); background: var(--card); border-color: var(--border); box-shadow: none; }
+.shop-filters [data-slot="button"]:hover, .shop-filters [aria-pressed="true"] { color: var(--shop-accent); background: var(--shop-blue-tint); border-color: var(--shop-accent); }
+.shop-rewards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.shop-reward { display: flex; min-width: 0; flex-direction: column; padding: 13px; border: 1px solid var(--border); border-radius: 13px; background: var(--card); }
+.shop-reward[data-selected] { border-color: var(--shop-accent); }
+.shop-reward-visual { display: grid; min-height: 74px; place-items: center; margin-bottom: 11px; border-radius: 8px; background: var(--background); }
+.shop-reward h3 { margin: 0 0 4px; font-size: .9375rem; font-weight: 700; }
+.shop-reward p { margin: 0 0 12px; color: var(--muted-foreground); font-size: .8125rem; line-height: 1.4; }
+.shop-reward footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.shop-price { display: inline-flex; align-items: center; gap: 4px; color: var(--shop-gold); font-size: .8125rem; font-weight: 700; white-space: nowrap; }
+.shop-reward [aria-pressed="true"] { color: var(--shop-accent); }
+
+.student-shop [data-tone="violet"] { --reward-tint: var(--shop-violet-tint); --reward-colour: var(--shop-violet); }
+.student-shop [data-tone="blue"] { --reward-tint: var(--shop-blue-tint); --reward-colour: var(--shop-blue); }
+.student-shop [data-tone="mint"] { --reward-tint: var(--shop-mint-tint); --reward-colour: var(--shop-mint); }
+.student-shop [data-tone="gold"] { --reward-tint: var(--shop-gold-tint); --reward-colour: var(--shop-gold); }
+.shop-avatar { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border-radius: 50%; background: var(--reward-tint); color: var(--reward-colour); }
+.shop-badge { display: inline-flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; padding: 3px 7px; border-radius: 5px; background: var(--reward-tint); color: var(--reward-colour); font-size: .6875rem; font-weight: 700; }
+.shop-badge svg, .shop-name-icon { flex: none; }
+.shop-name-icon { color: var(--reward-colour); }
+.shop-mini-plate { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: .8125rem; }
+.student-shop [data-nameplate="graph-paper"] { color: var(--shop-mint); background-color: var(--shop-mint-tint); background-image: linear-gradient(color-mix(in srgb, var(--shop-mint) 14%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--shop-mint) 14%, transparent) 1px, transparent 1px); background-size: 10px 10px; }
+.student-shop [data-nameplate="midnight-orbit"] { color: #d8e8ff; background: #182d4b; border-color: #6985b4; }
+.student-shop [data-nameplate="notebook-rule"] { color: var(--shop-blue); background-color: var(--shop-blue-tint); background-image: repeating-linear-gradient(transparent 0 11px, color-mix(in srgb, var(--shop-blue) 17%, transparent) 11px 12px); }
+
+@media (max-width: 925px) {
+  .shop-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "preview" "catalog"; }
+  .shop-preview { position: static; }
+}
+@media (max-width: 525px) {
+  .shop-heading h1 { font-size: 1.875rem; }
+  .shop-rewards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .shop-reward { padding: 10px; }
+}
+
+.shop-admin-list { display: grid; padding: 0; margin: 12px 0 0; list-style: none; }
+.shop-admin-list > li { display: flex; gap: 12px; align-items: start; padding-block: 10px; border-top: 1px solid var(--border); }
+.shop-admin-list details { flex: 1; min-width: 0; }
+.shop-admin-list summary, .student-shop .engagement-controls summary { cursor: pointer; padding-block: 5px; }
+.shop-admin-list summary span { margin-left: 5px; color: var(--muted-foreground); font-size: .8125rem; }
+.student-shop .shop-admin-form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); padding: 9px 0; }
+.shop-admin-description { grid-column: 1 / -1; }
+.shop-reward p.shop-expiry { color: var(--shop-gold); font-weight: 650; overflow-wrap: anywhere; }
