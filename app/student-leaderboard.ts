@@ -8,13 +8,15 @@ export const weeklyPointGoal=50;
 export const leaderboardTimezone="Australia/Sydney";
 
 type SavedAttempt=TaskAttempt&{attempted_at:string};
+export type LeaderboardEvent={id:string;kind:"reset"|"bonus"|"announcement";student_id:string|null;points:number|null;message:string;created_at:string};
 
-export function weeklyLeaderboardPoints({studentId,courses,attempts,progress,assignments,now=new Date()}:{
+export function weeklyLeaderboardPoints({studentId,courses,attempts,progress,assignments,events=[],now=new Date()}:{
  studentId:string;
  courses:TaskCourse[];
  attempts:SavedAttempt[];
  progress:ActivityProgress[];
  assignments:ExtraTask[];
+ events?:LeaderboardEvent[];
  now?:Date;
 }){
  const today=localReviewDate(leaderboardTimezone,now);
@@ -23,7 +25,8 @@ export function weeklyLeaderboardPoints({studentId,courses,attempts,progress,ass
  const weekEnd=shiftActivityDate(weekStart,6);
  const nowTime=now.getTime();
  const earliestCheck=Date.parse(`${shiftActivityDate(weekStart,-1)}T00:00:00Z`);
- const inWeek=(time:number)=>time>=earliestCheck&&
+ const resetAt=events.reduce((latest,event)=>event.kind==="reset"?Math.max(latest,Date.parse(event.created_at)):latest,-Infinity);
+ const inWeek=(time:number)=>time>=earliestCheck&&time>=resetAt&&
   time<=nowTime&&localReviewDate(leaderboardTimezone,new Date(time))>=weekStart;
 
  const lessons=new Map(practiceTasks(courses).map(({lesson})=>[lesson.id,lesson]));
@@ -51,5 +54,7 @@ export function weeklyLeaderboardPoints({studentId,courses,attempts,progress,ass
  }
  const practiceCount=[...firstAnswers.values()].filter(inWeek).length;
  const homeworkCount=[...completedHomework.values()].filter(inWeek).length;
- return {weekStart,weekEnd,practiceCount,homeworkCount,total:practiceCount*practicePointValue+homeworkCount*homeworkPointValue};
+ const bonuses=events.filter(event=>event.kind==="bonus"&&event.student_id===studentId&&inWeek(Date.parse(event.created_at)));
+ const bonusTotal=bonuses.reduce((sum,event)=>sum+(event.points??0),0);
+ return {weekStart,weekEnd,practiceCount,homeworkCount,bonuses,bonusTotal,resetThisWeek:inWeek(resetAt),total:practiceCount*practicePointValue+homeworkCount*homeworkPointValue+bonusTotal};
 }
