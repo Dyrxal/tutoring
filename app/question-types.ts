@@ -1,5 +1,7 @@
+import type {GraphPlotSpec} from "./graph-plot";
+
 /** Stored in the existing questions.options JSONB column. Existing arrays stay MCQ. */
-export type ShortAnswerOptions={kind:"short_answer";accepted:string[];exact?:boolean};
+export type ShortAnswerOptions={kind:"short_answer";accepted:string[];exact?:boolean;plot?:GraphPlotSpec};
 export type LinearGraphSeries={label:string;points:[number,number][];style?:"solid"|"dashed"|"dotted"|"dash_dot"};
 export type LinearGraphSpec={title:string;description:string;caption:string;xLabel:string;yLabel:string;xMin:number;xMax:number;xStep:number;yMin:number;yMax:number;yStep:number;series:LinearGraphSeries[]};
 export type GraphChoiceOptions={kind:"graph_choice";choices:string[];graph:LinearGraphSpec};

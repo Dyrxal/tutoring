@@ -828,33 +828,34 @@
  }
  .sidebar-collapse:hover{background:var(--sidebar-accent);color:var(--sidebar-accent-foreground)}
  .sidebar-collapse:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
- .sidebar:has(>.sidebar-collapse) :is(.student-nav,.announcements-nav){grid-template-columns:minmax(0,1fr)}
- .sidebar:has(>.sidebar-collapse) :is(.student-nav,.announcements-nav) button svg{flex:none}
- .sidebar:has(>.sidebar-collapse) :is(.student-nav,.announcements-nav) button span,
+ .sidebar:has(>.sidebar-collapse) nav{grid-template-columns:minmax(0,1fr)}
+ .sidebar:has(>.sidebar-collapse) nav button svg{flex:none}
+ .sidebar:has(>.sidebar-collapse) nav button span,
  .sidebar:has(>.sidebar-collapse) .side-foot > div{
   min-width:0;
   overflow:hidden;
   white-space:nowrap;
  }
- .student-sidebar-collapsed .sidebar{width:64px;padding-inline:9px}
- .student-sidebar-collapsed .sidebar .brand{padding-inline:4px}
- .student-sidebar-collapsed .sidebar-collapse{top:78px;right:11px}
- .student-sidebar-collapsed .sidebar .student-nav{margin-top:72px}
- .student-sidebar-collapsed .sidebar :is(.student-nav,.announcements-nav) button{padding:12px 13px;gap:0}
- .student-sidebar-collapsed .sidebar :is(.student-nav,.announcements-nav) button span,
- .student-sidebar-collapsed .sidebar .side-foot > div{opacity:0}
- .student-sidebar-collapsed .sidebar .side-foot{padding-inline:3.5px;gap:0}
- .student-sidebar-collapsed .content:has(.lesson-layout){max-width:1448px}
+ .shell.sidebar-collapsed .sidebar{width:64px;flex-basis:64px;padding-inline:9px}
+ .sidebar-collapsed .sidebar .brand{padding-inline:4px}
+ .sidebar-collapsed .sidebar-collapse{top:78px;right:11px}
+ .sidebar-collapsed .sidebar > .side-label{display:none}
+ .sidebar-collapsed .sidebar > nav{margin-top:72px}
+ .sidebar-collapsed .sidebar nav button{padding:12px 13px;gap:0}
+ .sidebar-collapsed .sidebar nav button span,
+ .sidebar-collapsed .sidebar .side-foot > div{opacity:0}
+ .sidebar-collapsed .sidebar .side-foot{padding-inline:3.5px;gap:0}
+ .sidebar-collapsed .content:has(.lesson-layout){max-width:1448px}
 }
 @media(min-width:801px) and (prefers-reduced-motion:no-preference){
  .shell:has(.sidebar-collapse){--sidebar-transition:240ms cubic-bezier(.25,.8,.25,1)}
- .sidebar:has(>.sidebar-collapse){transition:width var(--sidebar-transition),padding-inline var(--sidebar-transition)}
+ .sidebar:has(>.sidebar-collapse){transition:width var(--sidebar-transition),flex-basis var(--sidebar-transition),padding-inline var(--sidebar-transition)}
  .sidebar:has(>.sidebar-collapse) .brand{transition:padding-inline var(--sidebar-transition)}
  .sidebar-collapse{transition:top var(--sidebar-transition),right var(--sidebar-transition)}
- .sidebar:has(>.sidebar-collapse) .student-nav{transition:margin-top var(--sidebar-transition)}
- .sidebar:has(>.sidebar-collapse) :is(.student-nav,.announcements-nav) button,
+ .sidebar:has(>.sidebar-collapse) > nav{transition:margin-top var(--sidebar-transition)}
+ .sidebar:has(>.sidebar-collapse) nav button,
  .sidebar:has(>.sidebar-collapse) .side-foot{transition:padding var(--sidebar-transition),gap var(--sidebar-transition)}
- .sidebar:has(>.sidebar-collapse) :is(.student-nav,.announcements-nav) button span,
+ .sidebar:has(>.sidebar-collapse) nav button span,
  .sidebar:has(>.sidebar-collapse) .side-foot > div{transition:opacity 150ms ease}
  .shell:has(.sidebar-collapse) .content:has(.lesson-layout){transition:max-width var(--sidebar-transition)}
 }

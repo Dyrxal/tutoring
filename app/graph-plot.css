@@ -1,0 +1,48 @@
+.graph-plot-widget {
+  --plot-blue: #285da5;
+  --plot-green: #187151;
+  display: grid;
+  gap: 12px;
+  margin-block: 14px;
+  max-width: 650px;
+}
+
+[data-student-theme="midnight"] .graph-plot-widget {
+  --plot-blue: #94baf7;
+  --plot-green: #72d3ae;
+}
+
+.graph-plot-figure {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px;
+  background: var(--card);
+}
+
+.graph-plot-figure svg { display: block; width: 100%; height: auto; }
+.graph-plot-grid { stroke: var(--border); stroke-width: 1; }
+.graph-plot-axis { stroke: var(--muted-foreground); stroke-width: 1.35; }
+.graph-plot-tick, .graph-plot-axisName { fill: var(--foreground); font-size: 12px; }
+.graph-plot-axisName { font-style: italic; font-weight: 700; }
+.graph-plot-point { fill: var(--plot-blue); stroke: var(--card); stroke-width: 1.3; }
+.graph-plot-correctCurve, .graph-plot-studentCurve { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.graph-plot-correctCurve { stroke: var(--plot-green); }
+.graph-plot-studentCurve { stroke: var(--plot-blue); stroke-dasharray: 6 4; }
+
+.graph-plot-legend { display: flex; flex-wrap: wrap; gap: 5px 18px; padding: 2px 7px 4px; font-size: 12px; }
+.graph-plot-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.graph-plot-dot { width: 8px; height: 8px; background: var(--plot-blue); border-radius: 50%; }
+.graph-plot-dash, .graph-plot-solid { width: 18px; border-top: 2px solid var(--plot-green); }
+.graph-plot-dash { border-color: var(--plot-blue); border-top-style: dashed; }
+.graph-plot-hint { margin: 0; color: var(--muted-foreground); font-size: 13px; }
+
+.graph-plot-form { display: grid; gap: 12px; justify-items: start; }
+.graph-plot-inputs { display: grid; width: min(100%, 410px); gap: 6px; }
+.graph-plot-inputHeader, .graph-plot-inputRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 64px) minmax(0, 64px); align-items: center; gap: 8px; }
+.graph-plot-inputHeader { font-size: 12px; font-weight: 650; color: var(--muted-foreground); }
+.graph-plot-inputHeader span:not(:first-child) { text-align: center; }
+.graph-plot-inputRow span { font-size: 13px; }
+.graph-plot-inputRow input { width: 100%; min-width: 0; height: 36px; padding: 3px; text-align: center; font-size: 16px; }
+.graph-plot-results { display: grid; gap: 5px; padding: 0; list-style: none; }
+.graph-plot-results li { display: flex; flex-wrap: wrap; gap: 2px 8px; }

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { chapter4Practice } from '../app/year9-ch4-practice.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const image = 'postgres@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994';
@@ -123,6 +124,135 @@ function boundaries(name, phase, expectedConflict) {
     assert.equal(value(name, 'authenticated', ids.tutor, 'SELECT count(*) FROM public.courses'), '2');
     assert.equal(value(name, 'authenticated', ids.tutor, `UPDATE public.lessons SET objective='Synthetic tutor edit' WHERE id='${lesson}' RETURNING objective`), 'Synthetic tutor edit');
     pass(phase + ':tutor', 'Tutor can view both courses and edit; transaction rolled back');
+}
+
+function graphChoiceGrading(name) {
+    const fixtures = chapter4Practice['4A'].filter(item => item.options.kind === 'graph_choice');
+    assert.equal(fixtures.length, 3);
+    const quote = text => "'" + text.replaceAll("'", "''") + "'";
+    const questionIds = fixtures.map(() => randomUUID());
+    const values = fixtures.map((item, i) =>
+        `('${questionIds[i]}','${lesson}',${quote(item.prompt)},${quote(JSON.stringify(item.options))}::jsonb,${item.correct_index})`).join(',\n');
+    const results = sql(name, `BEGIN;
+      INSERT INTO public.questions(id,lesson_id,prompt,options,correct_index) VALUES ${values};
+      INSERT INTO public.questions(id,lesson_id,prompt,options,correct_index) VALUES
+       ('d1230000-0000-4000-8000-000000000001','${lesson}','Plain choices','["A","B","C","D"]',2),
+       ('d1230000-0000-4000-8000-000000000002','${lesson}','Short answer','{"kind":"short_answer","accepted":["1/2"]}',0);
+      SET LOCAL ROLE authenticated;
+      SET LOCAL request.jwt.claim.sub='${ids.student}';
+      DO $test$
+      DECLARE
+       q public.questions%rowtype;
+       saved public.practice_attempts%rowtype;
+       state jsonb;
+       review jsonb;
+       review_id uuid;
+       wrong integer;
+       revision bigint;
+      BEGIN
+       FOR q IN SELECT * FROM public.questions WHERE id IN (${questionIds.map(quote).join(',')}) LOOP
+        wrong:=case when q.correct_index=3 then 2 else 3 end;
+        INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct)
+         VALUES ('${ids.student}',q.id,wrong,false);
+        INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct)
+         VALUES ('${ids.student}',q.id,q.correct_index,true) RETURNING * INTO saved;
+        IF saved.selected_index IS DISTINCT FROM q.correct_index OR saved.is_correct IS DISTINCT FROM true
+         OR NOT EXISTS(SELECT FROM public.practice_attempts WHERE question_id=q.id AND selected_index=wrong AND NOT is_correct)
+        THEN RAISE EXCEPTION 'Graph lesson answer failed to round trip'; END IF;
+
+        state:=jsonb_build_object('prompt',q.prompt,'options',q.options,'correct_index',q.correct_index,'explanation',q.explanation);
+        SELECT s.revision INTO revision FROM public.mistake_review_schedules s WHERE question_id=q.id;
+        review_id:=gen_random_uuid();
+        review:=public.submit_mistake_review(review_id,'${ids.student}',q.id,wrong,null,false,revision,state);
+        IF (review->'attempt'->>'selected_index')::int IS DISTINCT FROM wrong
+         OR (review->'attempt'->>'is_correct')::boolean IS DISTINCT FROM false
+        THEN RAISE EXCEPTION 'Wrong graph choice was not saved by review'; END IF;
+        review:=public.submit_mistake_review(review_id,'${ids.student}',q.id,wrong,null,false,revision,state);
+        IF (review->'attempt'->>'id')::uuid IS DISTINCT FROM review_id
+         OR (SELECT count(*) FROM public.practice_attempts WHERE id=review_id)<>1
+        THEN RAISE EXCEPTION 'Graph review retry was not idempotent'; END IF;
+        BEGIN
+         PERFORM public.submit_mistake_review(review_id,'${ids.student}',q.id,q.correct_index,null,false,revision,state);
+         RAISE EXCEPTION 'A reused submission ID must reject a changed graph selection';
+        EXCEPTION WHEN invalid_parameter_value THEN NULL;
+        END;
+        review:=public.submit_mistake_review(gen_random_uuid(),'${ids.student}',q.id,q.correct_index,null,false,
+         (review->'schedule'->>'revision')::bigint,state);
+        IF (review->'attempt'->>'selected_index')::int IS DISTINCT FROM q.correct_index
+         OR (review->'attempt'->>'is_correct')::boolean IS DISTINCT FROM true
+        THEN RAISE EXCEPTION 'Correct graph choice was not saved by review'; END IF;
+       END LOOP;
+
+       INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct) VALUES
+        ('${ids.student}','d1230000-0000-4000-8000-000000000001',2,true) RETURNING * INTO saved;
+       IF saved.selected_index<>2 OR NOT saved.is_correct THEN RAISE EXCEPTION 'Plain choice grading changed'; END IF;
+       INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct,response_text) VALUES
+        ('${ids.student}','d1230000-0000-4000-8000-000000000002',0,true,'0.5') RETURNING * INTO saved;
+       IF saved.selected_index<>0 OR NOT saved.is_correct THEN RAISE EXCEPTION 'Short answer grading changed'; END IF;
+      END $test$;
+      ROLLBACK; `);
+    assert.equal(results.status, 0);
+    pass('graph-choice-grading', 'All three Year 9 4A graph choices round-trip in lesson and review. Retry, ordinary choice and short-answer grading preserved');
+}
+
+function verifiedProgress(name) {
+    const moduleId = 'b1111111-1111-4111-8111-111111111111';
+    const lessonId = randomUUID(), structuredId = randomUUID();
+    const core = Array.from({length:8}, () => randomUUID());
+    const optional = randomUUID(), structuredQuestion = randomUUID();
+    const idsByPosition = [ ...core, optional ];
+    sql(name, `BEGIN;
+      INSERT INTO public.lessons(id,module_id,title,lesson_flow) VALUES
+       ('${lessonId}','${moduleId}','Unregistered practice','{}'),
+       ('${structuredId}','${moduleId}','Incomplete structured practice','{"template":{"version":1}}');
+      INSERT INTO public.questions(id,lesson_id,prompt,options,correct_index,position) VALUES
+       ${idsByPosition.map((id, position) => `('${id}','${lessonId}','Question ${position + 1}','["A","B","C","D"]',2,${position})`).join(',\n')},
+       ('${structuredQuestion}','${structuredId}','A short answer','{"kind":"short_answer","accepted":["1/2"]}',0,0);
+      SET LOCAL ROLE authenticated;
+      SET LOCAL request.jwt.claim.sub='${ids.student}';
+      DO $test$
+      DECLARE saved public.lesson_progress%rowtype; recorded_at timestamptz;
+      BEGIN
+       INSERT INTO public.lesson_progress(student_id,lesson_id) VALUES ('${ids.student}','${lessonId}');
+       BEGIN
+        INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct)
+         VALUES ('${ids.student}','${core[0]}',0,true);
+        RAISE EXCEPTION 'Ungraded lesson accepted a mismatched result';
+       EXCEPTION WHEN serialization_failure THEN NULL;
+       END;
+       INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct)
+        SELECT '${ids.student}',question_id,0,false
+        FROM unnest(ARRAY[${[...core.slice(0,7),core[0],optional].map(id => `'${id}'::uuid`).join(',')}]) AS question_id;
+       BEGIN
+        UPDATE public.lesson_progress SET completed_at=now() WHERE lesson_id='${lessonId}';
+        RAISE EXCEPTION 'Completion accepted with a core question missing';
+       EXCEPTION WHEN invalid_parameter_value THEN NULL;
+       END;
+       INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct)
+        VALUES ('${ids.student}','${core[7]}',2,true);
+       INSERT INTO public.lesson_progress(student_id,lesson_id,completed_at)
+        VALUES ('${ids.student}','${lessonId}','2000-01-01T00:00:00Z')
+        ON CONFLICT (student_id,lesson_id) DO UPDATE SET completed_at=excluded.completed_at
+        RETURNING * INTO saved;
+       IF saved.completed_at IS DISTINCT FROM now() THEN RAISE EXCEPTION 'Server completion time was not used'; END IF;
+       recorded_at:=saved.completed_at;
+       INSERT INTO public.lesson_progress(student_id,lesson_id,last_accessed_at)
+        VALUES ('${ids.student}','${lessonId}',now())
+        ON CONFLICT (student_id,lesson_id) DO UPDATE SET last_accessed_at=excluded.last_accessed_at
+        RETURNING * INTO saved;
+       IF saved.completed_at IS DISTINCT FROM recorded_at THEN RAISE EXCEPTION 'Reopening changed completion time'; END IF;
+
+       INSERT INTO public.practice_attempts(student_id,question_id,selected_index,is_correct,response_text)
+        VALUES ('${ids.student}','${structuredQuestion}',0,true,'0.5');
+       BEGIN
+        INSERT INTO public.lesson_progress(student_id,lesson_id,completed_at)
+         VALUES ('${ids.student}','${structuredId}',now());
+        RAISE EXCEPTION 'Incomplete structured lesson was marked complete';
+       EXCEPTION WHEN invalid_parameter_value THEN NULL;
+       END;
+      END $test$;
+      ROLLBACK;`);
+    pass('verified-progress', 'Unregistered answers are graded. Completion requires each core question, uses server time and survives reopening');
 }
 
 // Exercise the staged owner-only package on the same disposable synthetic source.
@@ -314,6 +444,15 @@ try {
     fs.appendFileSync(path.join(restoredBytes,manifest[0].bucket,manifest[0].key),'tamper');
     assert.notEqual(sha(fs.readFileSync(path.join(restoredBytes,manifest[0].bucket,manifest[0].key))),manifest[0].sha256);
     pass('storage-corruption-detected', 'Checksum comparison detects changed copied bytes');
+    const beforeGraphGrading = baseline(source);
+    sql(source, read('supabase/migrations/20261207081114_graph_choice_grading.sql'));
+    assert.deepEqual(baseline(source), beforeGraphGrading);
+    graphChoiceGrading(source);
+    const beforeVerifiedProgress = baseline(source);
+    sql(source, read('supabase/migrations/20261207082514_verify_student_practice_and_completion.sql'));
+    assert.deepEqual(baseline(source), beforeVerifiedProgress);
+    verifiedProgress(source);
+    graphChoiceGrading(source);
     checks.push({ id: 'synthetic-manifest', status: 'passing', detail: manifest });
 } catch (e) { failure = String(e.stack || e); checks.push({ id: 'exercise', status: 'failing', detail: failure }); }
 finally {

@@ -2,9 +2,19 @@
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import MathText from "./MathText";
+import GraphPlotPractice from "./GraphPlotPractice";
 import {isShortAnswer,type QuestionOptions} from "./question-types";
 
-export default function ShortAnswerPractice({q,result,tutor,disabled=false,onAnswer,onRetry}:{q:{id:string;options:QuestionOptions;explanation:string};result?:{response:string;correct:boolean};tutor:boolean;disabled?:boolean;onAnswer:(response:string)=>Promise<void>;onRetry:()=>void}){
+type Props={q:{id:string;options:QuestionOptions;explanation:string};result?:{response:string;correct:boolean};tutor:boolean;disabled?:boolean;onAnswer:(response:string)=>Promise<void>;onRetry:()=>void};
+
+export default function ShortAnswerPractice(props:Props){
+ const options=props.q.options;
+ if(!isShortAnswer(options))return null;
+ if(options.plot)return <GraphPlotPractice key={props.q.id} plot={options.plot} result={props.result} tutor={props.tutor} disabled={props.disabled} explanation={props.q.explanation} onAnswer={props.onAnswer} onRetry={props.onRetry}/>;
+ return <ShortTextPractice {...props}/>;
+}
+
+function ShortTextPractice({q,result,tutor,disabled=false,onAnswer,onRetry}:Props){
  const [response,setResponse]=useState(""),[busy,setBusy]=useState(false);
  if(!isShortAnswer(q.options))return null;
  const accepted=q.options.accepted;
