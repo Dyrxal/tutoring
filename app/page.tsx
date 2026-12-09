@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useProximityGlow} from "./use-proximity-glow";
 import {createClient} from "@supabase/supabase-js";
-import {BookOpen,LayoutDashboard,BarChart3,Users,Layers3,UserRound,ChevronRight,ChevronDown,PanelLeftClose,PanelLeftOpen,Megaphone,ArrowLeft,Plus,Check,Play,FileText,Menu,Flag,Calculator,Trophy} from "lucide-react";
+import {BookOpen,LayoutDashboard,BarChart3,Users,Layers3,UserRound,ChevronRight,ChevronDown,PanelLeftClose,PanelLeftOpen,Megaphone,ArrowLeft,Plus,Check,Play,FileText,Menu,Flag,Calculator,Trophy,ShoppingBag} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Progress} from "@/components/ui/progress";
 import PdfViewer from "./PdfViewer";
@@ -29,6 +29,7 @@ import {savePracticeAttempt} from "./save-practice-attempt";
 import TutorAnalytics from "./TutorAnalytics";
 import PracticeActivity from "./PracticeActivity";
 import StudentLeaderboard from "./StudentLeaderboard";
+import StudentShop from "./StudentShop";
 import ReportProblemButton from "./ReportProblemButton";
 import ReportedProblems from "./ReportedProblems";
 import QuestionFlagsProvider,{FlagQuestionButton} from "./QuestionFlagsProvider";
@@ -751,8 +752,8 @@ export default function Home(){
  async function saveStudentProfile(values:{full_name:string;year_level:string;avatar_key:string}){if(!db||!userId||userId==="preview-student")return;const profile=students.find(s=>s.id===userId);if(!profile||!("year_level" in profile)||!("avatar_key" in profile)){setMessage("Student profile choices need the one-time LMS analytics update in Supabase first.");return}const {error}=await db.from("profiles").update({full_name:values.full_name.trim(),year_level:values.year_level||null,avatar_key:values.avatar_key}).eq("id",userId);if(error){setMessage(error.message);return}await load();if(values.year_level){const {data:mine}=await db.from("enrolments").select("course_id").eq("student_id",userId);const courseIds=(mine||[]).map((row:any)=>row.course_id);const {data:enrolledCourses}=courseIds.length?await db.from("courses").select("id,title").in("id",courseIds):{data:[]};const matching=(enrolledCourses||[]).filter((c:any)=>courseYear(c.title)===values.year_level);if(matching.length===1){setMessage(`Profile saved. You’re enrolled in ${matching[0].title}. Any previous course enrolments and progress are kept.`);return}}setMessage(values.year_level?`Profile saved. A matching ${values.year_level} course will be added automatically when exactly one is available. Any previous course enrolments and progress are kept.`:"Profile saved. Your existing course enrolments and progress are kept.")}
  async function complete(){if(!lesson||isTutor)return;if(!canCompleteCore){setMessage(coreQuestionCount?`Answer all ${coreQuestionCount} ${practiceName} practice questions before marking this lesson complete.`:"This lesson needs standard practice questions before it can be completed.");return}const studentId=userId,completedLessonId=lesson.id;if(db){const timestamp=new Date().toISOString();const {data,error}=await db.from("lesson_progress").upsert({student_id:studentId,lesson_id:completedLessonId,completed_at:timestamp,last_accessed_at:timestamp},{onConflict:"student_id,lesson_id"}).select().single();if(activeStudentId.current!==studentId)return;if(error){setMessage(error.message);return}setRecords(rows=>[...rows.filter(row=>row.student_id!==studentId||row.lesson_id!==completedLessonId),data])}setCompleted(x=>[...new Set([...x,completedLessonId])]);setMessage("Lesson complete.")}
  async function enrol(student:string,course:string){await save("enrolments",{student_id:student,course_id:course})}
- const leaderboardPreview=process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&!isTutor;
- const nav=isTutor?[["Dashboard",LayoutDashboard],["Courses",BookOpen],["Tutor Analytics",BarChart3],["Reported Problems",Flag],["Students",Users],["Content",Layers3],["Account",UserRound]]:[["Dashboard",LayoutDashboard],["Progress",BarChart3],...(leaderboardPreview?[["Leaderboard",Trophy] as const]:[]),["Account",UserRound]];
+ const studentPreview=process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&!isTutor;
+ const nav=isTutor?[["Dashboard",LayoutDashboard],["Courses",BookOpen],["Tutor Analytics",BarChart3],["Reported Problems",Flag],["Students",Users],["Content",Layers3],["Account",UserRound]]:[["Dashboard",LayoutDashboard],["Progress",BarChart3],...(studentPreview?[["Leaderboard",Trophy] as const,["Shop",ShoppingBag] as const]:[]),["Account",UserRound]];
  const catalogueStatus=db&&(isTutor?activityOwner!==userId&&visible.length===0:!studentCatalogueReady)?<section className="student-dashboard-empty" aria-live="polite">{activityLoadError?<><p role="alert">Your courses could not be loaded.</p><Button onClick={()=>void load()}>Try loading again</Button></>:<p role="status">Loading your courses…</p>}</section>:null;
  const questionLoadStatus=activityLoadError
   ?<div><p role="alert">Practice questions could not be loaded.</p><Button variant="outline" onClick={()=>void load()}>Retry loading questions</Button></div>
@@ -807,7 +808,8 @@ export default function Home(){
   </button>;
  })}
  </div></div></aside></div></>}
- {page==="Leaderboard"&&leaderboardPreview&&<StudentLeaderboard key={userId} client={db} studentId={userId} avatar={currentProfile?.avatar_key} courses={visible} attempts={attemptRecords} progress={records}
+ {page==="Shop"&&studentPreview&&<StudentShop key={userId} avatarKey={currentProfile?.avatar_key}/>}
+ {page==="Leaderboard"&&studentPreview&&<StudentLeaderboard key={userId} client={db} studentId={userId} avatar={currentProfile?.avatar_key} courses={visible} attempts={attemptRecords} progress={records}
    ready={practiceHistoryReady&&practiceQuestionsReady} progressError={activityLoadError} onRetryProgress={()=>void load()}
    onPractice={dashboardTask?()=>void openLesson(dashboardTask.course as Course,dashboardTask.lesson as Lesson):undefined}
    onHomework={()=>{setPage("Dashboard");requestAnimationFrame(()=>document.getElementById("assigned-tasks-heading")?.scrollIntoView({block:"start"}))}}/>}
