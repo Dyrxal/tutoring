@@ -2,16 +2,21 @@ import {isShortAnswer,multipleChoiceOptions,type QuestionOptions} from "./questi
 import {isLessonAttempt} from "./mistake-review";
 
 type Question={id:string;options:QuestionOptions};
-type Attempt={student_id:string;question_id:string;attempted_at:string;selected_index?:number|null;response_text?:string|null;is_correct:boolean;attempt_context?:string};
+type Attempt={id?:string;student_id:string;question_id:string;attempted_at:string;selected_index?:number|null;response_text?:string|null;is_correct:boolean;attempt_context?:string};
 
-/** Restore only this student's latest attempt. Never invent missing legacy responses. */
-export function restoreAnswers(questions:Question[],attempts:Attempt[],studentId:string){
+export function latestLessonAttempts(attempts:Attempt[],studentId:string){
  const latest=new Map<string,Attempt>();
  for(const attempt of attempts){
   if(attempt.student_id!==studentId||!isLessonAttempt(attempt))continue;
   const previous=latest.get(attempt.question_id);
   if(!previous||attempt.attempted_at>=previous.attempted_at)latest.set(attempt.question_id,attempt);
  }
+ return latest;
+}
+
+/** Restore only this student's latest attempt. Never invent missing legacy responses. */
+export function restoreAnswers(questions:Question[],attempts:Attempt[],studentId:string){
+ const latest=latestLessonAttempts(attempts,studentId);
  const answers:Record<string,number>={};
  const shortAnswers:Record<string,{response:string;correct:boolean}>={};
  for(const question of questions){

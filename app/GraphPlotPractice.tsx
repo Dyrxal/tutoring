@@ -4,6 +4,7 @@ import {useEffect,useId,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {coordinate,curveFromPlot,decodePlot,encodePlot,evaluatePolynomial,plotTargets,type GraphPlotSpec,type Point,type Polynomial} from "./graph-plot";
 import MathText from "./MathText";
+import {isGraphDraft,usePracticeDraft,type DraftScope} from "./practice-resume";
 
 type Result = {response:string;correct:boolean};
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
  result?:Result;
  tutor:boolean;
  disabled?:boolean;
+ draftScope?:DraftScope;
  explanation:string;
  onAnswer:(response:string)=>Promise<void>;
  onRetry:()=>void;
@@ -127,17 +129,18 @@ function CoordinateGrid({plot,points,studentCurve,showAnswer,comparison}:{
  </figure>;
 }
 
-export default function GraphPlotPractice({plot,result,tutor,disabled=false,explanation,onAnswer,onRetry}:Props){
+export default function GraphPlotPractice({plot,result:savedResult,tutor,disabled=false,draftScope,explanation,onAnswer,onRetry}:Props){
  const id=useId();
  const widget=useRef<HTMLDivElement>(null);
  const submittedHere=useRef(false);
+ const targets=plotTargets(plot);
+ const {value:draft,edit:setDraft,hasDraft}=usePracticeDraft(draftScope,targets.map(()=>["",""]),(value):value is string[][]=>isGraphDraft(value,targets.length));
+ const result=hasDraft?undefined:savedResult;
  useEffect(()=>{
   if(!result||!submittedHere.current)return;
   submittedHere.current=false;
   widget.current?.querySelector("figure")?.scrollIntoView({block:"nearest",behavior:reducedMotion()?"instant":"smooth"});
  },[result]);
- const targets=plotTargets(plot);
- const [draft,setDraft]=useState(()=>targets.map(()=>["",""]));
  const [busy,setBusy]=useState(false);
  const entered=draft.map(([xText,yText])=>{
   const x=coordinate(xText),y=coordinate(yText);
@@ -175,7 +178,7 @@ export default function GraphPlotPractice({plot,result,tutor,disabled=false,expl
      {["x","y"].map((axis,j)=><input key={axis} aria-label={`${label} ${axis}`} value={draft[i][j]} maxLength={24} disabled={busy||disabled} autoComplete="off"
       onChange={event=>{
        const value=event.currentTarget.value;
-       setDraft(previous=>previous.map((pair,index)=>index===i?pair.map((old,position)=>position===j?value:old):pair));
+       setDraft(draft.map((pair,index)=>index===i?pair.map((old,position)=>position===j?value:old):pair));
       }}/>)}
     </div>)}
    </div>
