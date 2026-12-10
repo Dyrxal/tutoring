@@ -101,6 +101,9 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
  const previewHistory=process.env.NEXT_PUBLIC_LMS_TARGET==="preview";
  const tracked=previewHistory?extraTaskItems(rows,studentId,courses,completed,undefined,attempts,true):items;
  const history=previewHistory?tracked.filter(item=>item.row.removed_at||item.completed).reverse():finished;
+ const previewDeadlines=process.env.NEXT_PUBLIC_LMS_TARGET==="preview";
+ const [deadlineMode,setDeadlineMode]=useState<"none"|"next_class"|"date">("none");
+ const deadlineMissing=previewDeadlines&&deadlineMode==="date"&&!dueDate;
  const availableIds=new Set(available.map(task=>task.lesson.id)),selected=selectedIds.filter(id=>availableIds.has(id));
  const chapterGroups=chapters.map(({course,chapter})=>({course,chapter,tasks:shown.filter(task=>task.course.id===course.id&&task.chapter.id===chapter.id)})).filter(group=>group.tasks.length>0);
  function selectedScope(lessonId:string):QuestionScope{
@@ -113,8 +116,8 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
   if(!client||lock.current||deadlineMissing)return;
   const targetIds=remainingLessonId?[remainingLessonId]:selected;
   const selection=(pending.current??targetIds.map((lesson_id,sort_order)=>({
-   id:crypto.randomUUID(),lesson_id,sort_order,question_scope:remainingLessonId?"all" as const:selectedScope(lesson_id),due_date:!previewHistory||deadlineMode==="date"?dueDate||null:null,
-   ...(previewHistory&&deadlineMode==="next_class"?{due_next_class:true}:{})
+   id:crypto.randomUUID(),lesson_id,sort_order,question_scope:remainingLessonId?"all" as const:selectedScope(lesson_id),due_date:!previewDeadlines||deadlineMode==="date"?dueDate||null:null,
+   ...(previewDeadlines&&deadlineMode==="next_class"?{due_next_class:true}:{})
   }))).filter(task=>availableIds.has(task.lesson_id));
   if(!selection.length)return;
   pending.current=selection;lock.current=true;setSaving(true);setError("");setNotice("");const generation=revision.current;
@@ -145,7 +148,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
   </>;
  }
  const assignmentForm=<>
-   <div className="task-filters task-assignment-filters"><label>Course<select value={courseId} disabled={saving} onChange={e=>{setCourseId(e.target.value);setChapterId("")}}><option value="">All enrolled courses</option>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Chapter<select value={chapterId} disabled={saving} onChange={e=>setChapterId(e.target.value)}><option value="">All chapters</option>{chapters.map(({course,chapter})=><option key={chapter.id} value={chapter.id}>{courses.length>1?`${course.title} · `:""}{chapter.title}</option>)}</select></label>{previewHistory?<div className="task-deadline-fields">
+   <div className="task-filters task-assignment-filters"><label>Course<select value={courseId} disabled={saving} onChange={e=>{setCourseId(e.target.value);setChapterId("")}}><option value="">All enrolled courses</option>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Chapter<select value={chapterId} disabled={saving} onChange={e=>setChapterId(e.target.value)}><option value="">All chapters</option>{chapters.map(({course,chapter})=><option key={chapter.id} value={chapter.id}>{courses.length>1?`${course.title} · `:""}{chapter.title}</option>)}</select></label>{previewDeadlines?<div className="task-deadline-fields">
     <label>Deadline<select value={deadlineMode} disabled={saving||!!pending.current} onChange={event=>{setDeadlineMode(event.target.value as typeof deadlineMode);setNotice("")}}>
      <option value="none">No deadline</option><option value="next_class">Next class</option><option value="date">Specific date</option>
     </select></label>
