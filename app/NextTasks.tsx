@@ -16,18 +16,19 @@ export function useExtraTasks(client:SupabaseClient|null,studentId:string,actorI
  return {rows,setRows,error,setError,loading,alive,revision,reload};
 }
 function TaskTitle({task}:{task:LessonTask}){return <div className="next-task-copy"><h3>{task.lesson.title}</h3><p>{task.course.title} · {task.chapter.title}</p></div>}
-export function StudentNextTasks({client,studentId,courses,completed,lastLessonId,onOpen,showAutomatic=true,attempts=[],progressReady=true,progressError="",onRetryProgress,timezone="Australia/Sydney"}:Shared&{showAutomatic?:boolean;progressError?:string;onRetryProgress?:()=>void;onOpen:(task:LessonTask)=>void}){
- const {rows,error,loading,reload}=useExtraTasks(client,studentId,studentId),automatic=automaticNextTask(courses,completed,lastLessonId),all=extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,attempts),extras=all.filter(item=>!item.completed&&(!showAutomatic||!item.isAutomatic)),automaticAssigned=all.some(item=>item.isAutomatic),hasPractice=practiceTasks(courses).length>0;
- if(!showAutomatic)return <AssignedTasksCard items={extras} loading={loading||(!progressReady&&!progressError)} timezone={timezone} error={error||progressError} onRetry={error||!onRetryProgress?()=>void reload():onRetryProgress} onOpen={onOpen}/>;
+export function StudentNextTasks({client,studentId,courses,completed,lastLessonId,onOpen,showAutomatic=true,attempts=[],progressReady=true,progressError="",onRetryProgress,timezone="Australia/Sydney",sharedTasks,onHomeworkOpen}:Shared&{sharedTasks?:ReturnType<typeof useExtraTasks>;onHomeworkOpen?:(task:LessonTask,id:string)=>void;showAutomatic?:boolean;progressError?:string;onRetryProgress?:()=>void;onOpen:(task:LessonTask)=>void}){
+ const localTasks=useExtraTasks(sharedTasks?null:client,studentId,studentId);
+ const {rows,error,loading,reload}=sharedTasks??localTasks,automatic=automaticNextTask(courses,completed,lastLessonId),all=extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,attempts),extras=all.filter(item=>!item.completed&&(!showAutomatic||!item.isAutomatic)),automaticAssigned=all.some(item=>item.isAutomatic),hasPractice=practiceTasks(courses).length>0;
+ if(!showAutomatic)return <AssignedTasksCard items={extras} loading={loading||(!progressReady&&!progressError)} timezone={timezone} error={error||progressError} onRetry={error||!onRetryProgress?()=>void reload():onRetryProgress} onOpen={onOpen} onHomeworkOpen={onHomeworkOpen}/>;
  return <section className="next-tasks">{showAutomatic&&<><h2>Your next task</h2>{automatic?<div className="next-task-primary"><div><span className="eyebrow">NEXT SUBCHAPTER{automaticAssigned?" · TUTOR ASSIGNED":""}</span><TaskTitle task={automatic}/><p className="muted">Work through the core questions, then complete the lesson. Your next task updates automatically.</p></div><Button onClick={()=>onOpen(automatic)}>Continue <ChevronRight size={17}/></Button></div>:<div className="empty">{hasPractice?"You’ve completed all available practice subchapters in your courses.":courses.length?"Practice tasks will appear when your tutor adds questions to a lesson.":"Choose your year level in Account to access your course and next task."}</div>}</>}
   {extras.length>0&&<div className="next-task-extras"><h3>{showAutomatic?"Also assigned by your tutor":"Assigned by your tutor"} <span className="muted">({extras.length})</span></h3><p className="muted">Work on these alongside your next subchapter. Completed tasks clear automatically.</p>{extras.map(({row,task})=><div className="next-task-row" key={row.id}><TaskTitle task={task}/><Button variant="outline" onClick={()=>onOpen(task)}>Open <ChevronRight size={16}/></Button></div>)}</div>}
   {loading&&<p className="muted" role="status">Checking tutor-added tasks…</p>}{error&&<div><p className="muted" role="status">Extra tutor tasks could not be loaded. {showAutomatic?"Your automatic next task is still available.":"You can still continue learning above."}</p><Button variant="outline" onClick={()=>void reload()}>Retry loading extra tasks</Button></div>}
  </section>;
 }
 
-function AssignedTasksCard({items,loading,error,onRetry,onOpen,timezone}:{
+function AssignedTasksCard({items,loading,error,onRetry,onOpen,onHomeworkOpen,timezone}:{
  items:ReturnType<typeof extraTaskItems>;loading:boolean;error:string;timezone:string;
- onRetry:()=>void;onOpen:(task:LessonTask)=>void;
+ onRetry:()=>void;onOpen:(task:LessonTask)=>void;onHomeworkOpen?:(task:LessonTask,id:string)=>void;
 }){
  const card=useRef<HTMLDivElement>(null);
  useEffect(()=>{
@@ -55,7 +56,7 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,timezone}:{
     :error?<div><p role="alert">Your assigned tasks could not be loaded.</p><Button variant="outline" onClick={onRetry}>Try again</Button></div>
     :items.length?<ul className="assigned-tasks-list">{items.map(({row,task,answeredCount,requiredCount})=><li key={row.id}>
      <div className="dashboard-lesson-copy"><span className="dashboard-course-context">{task.course.title} · {task.chapter.title}</span><h3>{task.lesson.title}</h3><p className="dashboard-lesson-description">{requirementLabel(row.question_scope)}</p><p className="assignment-details">{taskDeadline(row.due_date,timezone)}{row.question_scope&&row.question_scope!=="lesson"&&<> · {answeredCount} of {requiredCount} answered</>}</p></div>
-     <Button className="dashboard-continue-button" onClick={()=>onOpen(task)}>Open task <ChevronRight size={17}/></Button>
+     <Button className="dashboard-continue-button" onClick={()=>onHomeworkOpen?onHomeworkOpen(task,row.id):onOpen(task)}>Open task <ChevronRight size={17}/></Button>
     </li>)}</ul>
     :<div className="dashboard-lesson-copy"><h3>No tasks assigned yet</h3><p className="dashboard-lesson-description">Tasks will appear here when your tutor assigns them.</p></div>}
    </div>
