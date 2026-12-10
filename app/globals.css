@@ -1254,3 +1254,15 @@
   display: grid;
   gap: 4px;
 }
+
+.homework-view-links{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:20px}
+.homework-view-links .back{margin:0}
+.homework-notice{margin:0 0 10px;padding:12px 14px;border:1px solid var(--border);border-radius:9px;background:var(--secondary);color:var(--foreground)}
+.homework-notice h3,.homework-notice p{margin:0 0 4px}
+.homework-notice p:last-child{margin:0}
+.homework-continue{margin-bottom:12px}
+.homework-topic-label{margin-inline-start:7px;padding:2px 6px;border-radius:5px;background:var(--secondary);color:var(--foreground);font-size:.75rem;font-weight:650}
+.outline .homework-topic-label{display:inline-flex;width:auto;height:auto;border:0}
+.homework-group .outline{padding-top:0;border-top:0}
+.homework-group .outline button{justify-content:space-between}
+@media(max-width:800px){.lesson-aside.homework-view-aside{display:block}.homework-group{position:static}}
