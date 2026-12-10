@@ -217,7 +217,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
     {historyPanel}
    </>:<>
     <p className="muted">Choose practice lessons, the questions to complete and a due date. Tasks clear when the student answers every required question.</p>
-    {active.length>0&&<div><h4>Tutor-added tasks ({active.length})</h4>{active.map(({row,task,isAutomatic})=><div className="next-task-row" key={row.id}><div><TaskTitle task={task}/><p className="muted">{requirementLabel(row.question_scope)} · {taskDeadline(row.due_date,timezone)}</p></div><div>{isAutomatic&&<span className="muted">Also the automatic next task </span>}{previewHistory&&<Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"clear")}>Mark complete manually</Button>}
+    {active.length>0&&<div><h4>Tutor-added tasks ({active.length})</h4>{active.map(({row,task,isAutomatic})=><div className="next-task-row" key={row.id}><div><TaskTitle task={task}/><p className="muted">{requirementLabel(row.question_scope)} · {assignmentDeadline(row,timezone)}</p></div><div>{isAutomatic&&<span className="muted">Also the automatic next task </span>}{previewHistory&&<Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"clear")}>Mark complete manually</Button>}
     <Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"hide")}>{previewHistory?"Hide unfinished task":"Remove extra task"}</Button></div></div>)}</div>}
     {historyPanel}
     {assignmentForm}
