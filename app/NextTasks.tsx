@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {ChevronRight,Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,taskDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
+import {availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,assignmentDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
 
 type Shared={client:SupabaseClient|null;studentId:string;courses:TaskCourse[];completed:string[];lastLessonId?:string|null;attempts?:TaskAttempt[];progressReady?:boolean;timezone?:string};
 export function useExtraTasks(client:SupabaseClient|null,studentId:string,actorId:string){
@@ -54,7 +54,7 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,timezone}:{
    {loading?<p className="dashboard-lesson-description" role="status">Loading assigned tasks…</p>
     :error?<div><p role="alert">Your assigned tasks could not be loaded.</p><Button variant="outline" onClick={onRetry}>Try again</Button></div>
     :items.length?<ul className="assigned-tasks-list">{items.map(({row,task,answeredCount,requiredCount})=><li key={row.id}>
-     <div className="dashboard-lesson-copy"><span className="dashboard-course-context">{task.course.title} · {task.chapter.title}</span><h3>{task.lesson.title}</h3><p className="dashboard-lesson-description">{requirementLabel(row.question_scope)}</p><p className="assignment-details">{taskDeadline(row.due_date,timezone)}{row.question_scope&&row.question_scope!=="lesson"&&<> · {answeredCount} of {requiredCount} answered</>}</p></div>
+     <div className="dashboard-lesson-copy"><span className="dashboard-course-context">{task.course.title} · {task.chapter.title}</span><h3>{task.lesson.title}</h3><p className="dashboard-lesson-description">{requirementLabel(row.question_scope)}</p><p className="assignment-details">{assignmentDeadline(row,timezone)}{row.question_scope&&row.question_scope!=="lesson"&&<> · {answeredCount} of {requiredCount} answered</>}</p></div>
      <Button className="dashboard-continue-button" onClick={()=>onOpen(task)}>Open task <ChevronRight size={17}/></Button>
     </li>)}</ul>
     :<div className="dashboard-lesson-copy"><h3>No tasks assigned yet</h3><p className="dashboard-lesson-description">Tasks will appear here when your tutor assigns them.</p></div>}
@@ -80,7 +80,7 @@ type TutorTasksProps=Shared&{tutorId:string};
 export function TutorHomeworkSummary({client,studentId,tutorId,courses,completed,attempts,timezone}:TutorTasksProps){
  const {rows,loading,error}=useExtraTasks(client,studentId,tutorId);
  const active=extraTaskItems(rows,studentId,courses,completed,undefined,attempts).filter(item=>!item.completed);
- const overdue=active.filter(({row})=>taskDeadline(row.due_date,timezone).startsWith("Overdue")).length;
+ const overdue=active.filter(({row})=>assignmentDeadline(row,timezone).startsWith("Overdue")).length;
  return <small className="muted">{loading?"Loading homework…":error?"Homework status unavailable":
   active.length?`${active.length} open · ${overdue} overdue`:"No open homework"}</small>;
 }
@@ -110,10 +110,11 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
  }
  function changeSelection(ids:string[]){pending.current=null;setSelected(ids);setNotice("")}
  async function save(remainingLessonId?:string){
-  if(!client||lock.current)return;
+  if(!client||lock.current||deadlineMissing)return;
   const targetIds=remainingLessonId?[remainingLessonId]:selected;
   const selection=(pending.current??targetIds.map((lesson_id,sort_order)=>({
-   id:crypto.randomUUID(),lesson_id,sort_order,question_scope:remainingLessonId?"all" as const:selectedScope(lesson_id),due_date:dueDate||null
+   id:crypto.randomUUID(),lesson_id,sort_order,question_scope:remainingLessonId?"all" as const:selectedScope(lesson_id),due_date:!previewHistory||deadlineMode==="date"?dueDate||null:null,
+   ...(previewHistory&&deadlineMode==="next_class"?{due_next_class:true}:{})
   }))).filter(task=>availableIds.has(task.lesson_id));
   if(!selection.length)return;
   pending.current=selection;lock.current=true;setSaving(true);setError("");setNotice("");const generation=revision.current;
@@ -144,7 +145,12 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
   </>;
  }
  const assignmentForm=<>
-   <div className="task-filters task-assignment-filters"><label>Course<select value={courseId} disabled={saving} onChange={e=>{setCourseId(e.target.value);setChapterId("")}}><option value="">All enrolled courses</option>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Chapter<select value={chapterId} disabled={saving} onChange={e=>setChapterId(e.target.value)}><option value="">All chapters</option>{chapters.map(({course,chapter})=><option key={chapter.id} value={chapter.id}>{courses.length>1?`${course.title} · `:""}{chapter.title}</option>)}</select></label><label>Due date (optional)<input type="date" value={dueDate} disabled={saving||!!pending.current} onChange={event=>{setDueDate(event.target.value);setNotice("")}}/></label></div>
+   <div className="task-filters task-assignment-filters"><label>Course<select value={courseId} disabled={saving} onChange={e=>{setCourseId(e.target.value);setChapterId("")}}><option value="">All enrolled courses</option>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Chapter<select value={chapterId} disabled={saving} onChange={e=>setChapterId(e.target.value)}><option value="">All chapters</option>{chapters.map(({course,chapter})=><option key={chapter.id} value={chapter.id}>{courses.length>1?`${course.title} · `:""}{chapter.title}</option>)}</select></label>{previewHistory?<div className="task-deadline-fields">
+    <label>Deadline<select value={deadlineMode} disabled={saving||!!pending.current} onChange={event=>{setDeadlineMode(event.target.value as typeof deadlineMode);setNotice("")}}>
+     <option value="none">No deadline</option><option value="next_class">Next class</option><option value="date">Specific date</option>
+    </select></label>
+    {deadlineMode==="date"&&<label>Due date<input type="date" value={dueDate} disabled={saving||!!pending.current} onChange={event=>{setDueDate(event.target.value);setNotice("")}}/></label>}
+   </div>:<label>Due date (optional)<input type="date" value={dueDate} disabled={saving||!!pending.current} onChange={event=>{setDueDate(event.target.value);setNotice("")}}/></label>}</div>
    <fieldset className="task-options" disabled={saving||!!error}><legend>Add extra subchapters</legend>{shown.length>0?<><div className="task-select-actions"><button type="button" onClick={()=>changeSelection([...new Set([...selected,...shown.map(t=>t.lesson.id)])])}>Select all matching</button><button type="button" onClick={()=>changeSelection([])}>Clear selection</button></div>{chapterGroups.map(({course,chapter,tasks})=><details className="task-chapter" key={`${course.id}:${chapter.id}`}>
     <summary><ChevronRight size={16} aria-hidden="true"/><span className="task-chapter-title"><strong>{chapter.title}</strong><small>{course.title}</small></span><span className="task-chapter-count">{tasks.filter(task=>selected.includes(task.lesson.id)).length} of {tasks.length} selected</span></summary>
     <div className="task-chapter-options">{tasks.map(task=>{
@@ -157,7 +163,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
      <label className="task-option"><input type="checkbox" checked={chosen} onChange={event=>changeSelection(event.target.checked?[...selected,task.lesson.id]:selected.filter(id=>id!==task.lesson.id))}/><span><strong>{task.lesson.title}</strong></span></label>
      {answeredCount>0&&answeredCount<requiredCount&&<div className="task-requirement">
       <span className="muted">{requiredCount-answeredCount} questions remaining</span>
-      <Button type="button" variant="outline" disabled={!client||!!pending.current} onClick={()=>void save(task.lesson.id)}>Assign remaining questions</Button>
+      <Button type="button" variant="outline" disabled={!client||!!pending.current||deadlineMissing} onClick={()=>void save(task.lesson.id)}>Assign remaining questions</Button>
      </div>}
      {chosen&&<div className="task-requirement">
       <label htmlFor={scopeId}>Questions to complete</label>
@@ -168,7 +174,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
      </div>}
     </div>;
    })}</div></details>)}</>:<p className="muted">No unassigned, unfinished practice subchapters match these filters.</p>}</fieldset>
-   <div className="next-task-row"><span className="muted">{selected.length} selected across all filters</span><Button disabled={!client||saving||(!selected.length&&!pending.current)} onClick={()=>void save()}><Plus size={16}/>{saving?"Saving…":error&&pending.current?"Retry saving":"Add selected subchapters"}</Button></div>
+   <div className="next-task-row"><span className="muted">{selected.length} selected across all filters</span><Button disabled={!client||saving||deadlineMissing||(!selected.length&&!pending.current)} onClick={()=>void save()}><Plus size={16}/>{saving?"Saving…":error&&pending.current?"Retry saving":"Add selected subchapters"}</Button></div>
  </>;
  const historyPanel=(previewHistory||history.length>0)&&<details className="completed-tasks">
     <summary>{previewHistory?"Assigned task history":"Completed tutor-added tasks"} ({history.length})</summary>
@@ -187,7 +193,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
    </details><h3>Active homework</h3>
     {active.length===0?<p className="muted">No open homework.</p>:groupHomework(tracked).filter(([,group])=>group.some(item=>!item.row.removed_at&&!item.completed)).map(([key,group])=>{
      const first=group[0];
-     const due=taskDeadline(first.row.due_date,timezone);
+     const due=assignmentDeadline(first.row,timezone);
      const title=[...new Set(group.map(({task})=>task.course.title))].join(" · ");
      const chapter=group.every(({task})=>task.chapter.id===first.task.chapter.id)?first.task.chapter.title:null;
      const done=group.filter(item=>item.row.removed_at?item.row.manually_cleared:item.completed).length;

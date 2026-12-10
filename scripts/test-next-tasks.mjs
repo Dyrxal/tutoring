@@ -80,6 +80,15 @@ test('saving question requirements rejects an older backend that silently ignore
  await assert.rejects(api.addExtraTasks(client,'t','s',items),/requirements were not confirmed/);
 });
 
+test('next-class deadlines keep their label and require a confirmed save',async()=>{
+ const task={...extra('next-class','a'),question_scope:'core',due_date:null,due_next_class:true};
+ const client={rpc:async()=>({data:[task],error:null})};
+ assert.equal(api.assignmentDeadline(task),'Due next class');
+ assert.equal(api.assignmentDeadline({due_date:null}),'No deadline');
+ assert.equal((await api.addExtraTasks(client,'t','s',[task]))[0].due_next_class,true);
+ await assert.rejects(api.addExtraTasks({rpc:async()=>({data:[{...task,due_next_class:false}],error:null})},'t','s',[task]),/requirements were not confirmed/);
+});
+
 test('homework choices exclude completed topics even when optional questions remain',()=>{
  const attempts=courses[0].modules[0].lessons[0].questions.map(q=>({student_id:'s',question_id:q.id}));
  const available=api.availableHomeworkTopics(courses,['a'],new Set(['b']),'s',attempts);

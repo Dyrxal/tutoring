@@ -689,6 +689,7 @@
 
 .task-assignment-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .task-assignment-filters label{min-width:0}
+.task-deadline-fields{display:grid;gap:8px;align-content:start}
 .task-option-group{border-bottom:1px solid #e2e8f0}
 .task-option-group:last-child{border-bottom:0}
 .task-option-group>.task-option{border-bottom:0}

@@ -6,8 +6,9 @@ export type TaskCourse={id:string;title:string;modules:{id:string;title:string;p
 export type LessonTask={course:TaskCourse;chapter:TaskCourse["modules"][number];lesson:TaskLesson};
 export type QuestionScope="lesson"|"core"|"all";
 export type TaskAttempt={student_id:string;question_id:string;attempt_context?:string|null};
-export type ExtraTask={id:string;student_id:string;lesson_id:string;assigned_by:string|null;assigned_at:string;sort_order:number;removed_at:string|null;removed_by:string|null;manually_cleared?:boolean;question_scope?:QuestionScope;due_date?:string|null};
-export type TaskSelection={id:string;lesson_id:string;sort_order:number;question_scope?:QuestionScope;due_date?:string|null};
+type HomeworkDeadline={due_date?:string|null;due_next_class?:boolean};
+export type ExtraTask={id:string;student_id:string;lesson_id:string;assigned_by:string|null;assigned_at:string;sort_order:number;removed_at:string|null;removed_by:string|null;manually_cleared?:boolean;question_scope?:QuestionScope}&HomeworkDeadline;
+export type TaskSelection={id:string;lesson_id:string;sort_order:number;question_scope?:QuestionScope}&HomeworkDeadline;
 
 export function practiceTasks(courses:TaskCourse[]):LessonTask[]{
  return courses.flatMap(course=>[...course.modules].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).flatMap(chapter=>[...chapter.lessons].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).filter(lesson=>lesson.questions.length>0).map(lesson=>({course,chapter,lesson}))));
@@ -41,6 +42,9 @@ export function taskDeadline(date:string|null|undefined,timezone="Australia/Sydn
  const formatted=new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(date+"T12:00:00Z"));
  return date<today?"Overdue · "+formatted:date===today?"Due today · "+formatted:"Due "+formatted;
 }
+export function assignmentDeadline(deadline:HomeworkDeadline,timezone?:string){
+ return deadline.due_next_class?"Due next class":taskDeadline(deadline.due_date,timezone);
+}
 export function extraTaskItems(rows:ExtraTask[],studentId:string,courses:TaskCourse[],completed:string[],automaticId?:string,attempts:TaskAttempt[]=[],includeRemoved=false){
  const catalogue=new Map(practiceTasks(courses).map(task=>[task.lesson.id,task])),done=new Set(completed),seen=new Set<string>();
  return [...rows].sort((a,b)=>a.assigned_at.localeCompare(b.assigned_at)||a.sort_order-b.sort_order||a.id.localeCompare(b.id)).flatMap(row=>{
@@ -62,7 +66,8 @@ export async function addExtraTasks(client:SupabaseClient,tutorId:string,student
  const {data,error}=await client.rpc("assign_student_lesson_tasks",{p_tutor_id:tutorId,p_student_id:studentId,p_items:items});
  if(error||!Array.isArray(data))throw new Error(taskSaveError(error));
  const saved=data as ExtraTask[];
- if(items.some(item=>item.question_scope&&!saved.some(row=>row.student_id===studentId&&row.lesson_id===item.lesson_id&&row.question_scope===item.question_scope&&(row.due_date??null)===(item.due_date??null)))){
+ if(items.some(item=>(item.question_scope||item.due_date||item.due_next_class)&&!saved.some(row=>row.student_id===studentId&&row.lesson_id===item.lesson_id&&
+  (!item.question_scope||row.question_scope===item.question_scope)&&(row.due_date??null)===(item.due_date??null)&&(row.due_next_class??false)===(item.due_next_class??false)))){
   throw new Error("The assignment requirements were not confirmed. Reload tasks and try again.");
  }
  return saved;
