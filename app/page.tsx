@@ -749,16 +749,18 @@ export default function Home(){
    if(activeStudentId.current!==studentId)return;
    if(saved)setAttemptRecords(rows=>rows.some(a=>a.id===saved.id)?rows:[...rows,saved]);
    if(response===undefined)setAnswers(v=>({...v,[q.id]:selectedIndex}));
-   else{
-    if(resumeKey)clearPracticeDraft(practiceDraftKey(resumeKey,q.id));
-    setShortAnswers(v=>({...v,[q.id]:{response,correct}}));
-   }
+   else setShortAnswers(v=>({...v,[q.id]:{response,correct}}));
    submissionIds.current.delete(submissionKey);
+   return true;
   }catch(error){if(activeStudentId.current===studentId)setAnswerErrors(v=>({...v,[q.id]:`Your answer was not confirmed as saved. ${error instanceof Error?error.message:"Please try again."}`}))}
   finally{pendingSubmissions.current.delete(lock);if(activeStudentId.current===studentId)setAnswerSaving(v=>({...v,[q.id]:false}))}
  }
  async function answer(q:Q,i:number){await submitAnswer(q,i,i===q.correct_index)}
- async function answerShort(q:Q,response:string){if(!isShortAnswer(q.options))return;const correct=matchesShortAnswer(response,q.options.accepted,q.options.exact);await submitAnswer(q,correct?0:1,correct,response.trim())}
+ async function answerShort(q:Q,response:string){
+  if(!isShortAnswer(q.options))return;
+  const correct=matchesShortAnswer(response,q.options.accepted,q.options.exact);
+  if(await submitAnswer(q,correct?0:1,correct,response.trim())&&resumeKey)clearPracticeDraft(practiceDraftKey(resumeKey,q.id));
+ }
  async function saveStudentProfile(values:{full_name:string;year_level:string;avatar_key:string}){if(!db||!userId||userId==="preview-student")return;const profile=students.find(s=>s.id===userId);if(!profile||!("year_level" in profile)||!("avatar_key" in profile)){setMessage("Student profile choices need the one-time LMS analytics update in Supabase first.");return}const {error}=await db.from("profiles").update({full_name:values.full_name.trim(),year_level:values.year_level||null,avatar_key:values.avatar_key}).eq("id",userId);if(error){setMessage(error.message);return}await load();if(values.year_level){const {data:mine}=await db.from("enrolments").select("course_id").eq("student_id",userId);const courseIds=(mine||[]).map((row:any)=>row.course_id);const {data:enrolledCourses}=courseIds.length?await db.from("courses").select("id,title").in("id",courseIds):{data:[]};const matching=(enrolledCourses||[]).filter((c:any)=>courseYear(c.title)===values.year_level);if(matching.length===1){setMessage(`Profile saved. You’re enrolled in ${matching[0].title}. Any previous course enrolments and progress are kept.`);return}}setMessage(values.year_level?`Profile saved. A matching ${values.year_level} course will be added automatically when exactly one is available. Any previous course enrolments and progress are kept.`:"Profile saved. Your existing course enrolments and progress are kept.")}
  async function complete(){if(!lesson||isTutor)return;if(!canCompleteCore){setMessage(coreQuestionCount?`Answer all ${coreQuestionCount} ${practiceName} practice questions before marking this lesson complete.`:"This lesson needs standard practice questions before it can be completed.");return}const studentId=userId,completedLessonId=lesson.id;if(db){const timestamp=new Date().toISOString();const {data,error}=await db.from("lesson_progress").upsert({student_id:studentId,lesson_id:completedLessonId,completed_at:timestamp,last_accessed_at:timestamp},{onConflict:"student_id,lesson_id"}).select().single();if(activeStudentId.current!==studentId)return;if(error){setMessage(error.message);return}setRecords(rows=>[...rows.filter(row=>row.student_id!==studentId||row.lesson_id!==completedLessonId),data])}setCompleted(x=>[...new Set([...x,completedLessonId])]);setMessage("Lesson complete.")}
  async function enrol(student:string,course:string){await save("enrolments",{student_id:student,course_id:course})}
