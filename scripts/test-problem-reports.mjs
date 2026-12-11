@@ -93,7 +93,7 @@ test('form and dashboard provide keyboard-friendly labels, history filters and n
 });
 
 test('migration and integration retain authority boundaries and keep writes separate from learning records',()=>{
- const sql=fs.readFileSync('supabase/migrations/20261012_problem_reports.sql','utf8'),form=fs.readFileSync('app/ReportProblemButton.tsx','utf8'),dashboard=fs.readFileSync('app/ReportedProblems.tsx','utf8'),page=fs.readFileSync('app/page.tsx','utf8');
+ const sql=fs.readFileSync('supabase/migrations/20261012_problem_reports.sql','utf8'),form=fs.readFileSync('app/ReportProblemButton.tsx','utf8'),dashboard=fs.readFileSync('app/ReportedProblems.tsx','utf8'),page=fs.readFileSync('app/Workspace.tsx','utf8');
  assert(sql.includes('student_id=auth.uid() or public.is_tutor()'));assert(sql.includes('using(public.is_tutor())'));assert(sql.includes("role='student'"));assert(sql.includes('e.student_id=actor and e.course_id=c.id'));assert(sql.includes('q.lesson_id=l.id'));
  assert(sql.includes('for update'));assert(sql.includes('ticket.status is distinct from p_expected_status'));assert(sql.includes('on conflict(id) do nothing'));assert(sql.includes('event.actor_id is distinct from actor'));assert(sql.includes("set search_path=''"));
  assert(!/\b(drop|truncate|delete)\s+(?:table|from)/i.test(sql));assert(!/update\s+public\.(questions|lessons|lesson_progress|practice_attempts)/i.test(sql));assert(!/create policy[^;]+for (insert|update|all)/i.test(sql));

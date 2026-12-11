@@ -1,0 +1,87 @@
+@import "./globals.css";
+@import "./graph-plot.css";
+@import "./leaderboard.css";
+@import "./shop.css";
+
+.homework-mobile-topics{display:none}
+@media(max-width:800px){
+ .homework-mobile-topics{display:grid;gap:4px;margin-top:10px}
+ .homework-mobile-topics select{max-width:100%;min-width:0}
+ .lesson-aside.homework-view-aside{display:none}
+ .homework-question-deck .question-deck-footer{position:sticky;bottom:0;z-index:2;background:var(--card);padding-block:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .homework-question-deck .question-deck-footer button{min-height:44px}
+}
+
+.tutor-homework-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.roster-assignment-summary{display:grid;gap:6px}
+.roster-assignment-summary>span,.roster-assignment-summary small{display:block}
+.roster-assignment-summary small{color:var(--muted-foreground)}
+.demo-module-grid {
+  gap: 14px;
+  align-items: start;
+}
+
+.demo-module-grid > .module {
+  display: contents;
+}
+
+.demo-module-grid :is(.module-header, .module-lessons) {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.demo-module-grid .module-header:has([aria-expanded="true"]) {
+  border-color: var(--primary);
+}
+
+.demo-module-grid .module-top {
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+
+.demo-module-grid .module-lessons {
+  grid-column: 1 / -1;
+  padding: 14px clamp(12px, 3vw, 24px) 10px;
+  background: var(--card);
+}
+
+.demo-module-grid .module-lessons h3 {
+  margin: 0 0 6px;
+  color: var(--foreground);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.demo-module-grid .lesson-row {
+  gap: clamp(8px, 2vw, 15px);
+  border-color: var(--border);
+  overflow-wrap: anywhere;
+}
+
+.demo-module-grid .lesson-row > span:nth-child(2) {
+  min-width: 0;
+}
+
+.demo-module-grid .lesson-row > :is(.status, svg),
+.demo-module-grid .module-top > svg {
+  flex-shrink: 0;
+}
+
+.demo-module-topics {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1000px) {
+  .demo-module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Let the paired card fill the preceding slot before the full-width panel. */
+    grid-auto-flow: row dense;
+  }
+}
+
+.task-deadline-fields{display:grid;gap:8px;align-content:start}
+.flagged-questions-disclosure>summary{cursor:pointer;font-weight:650}

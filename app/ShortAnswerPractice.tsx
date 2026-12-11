@@ -1,8 +1,8 @@
 "use client";
-import {useState} from "react";
+import {lazy,Suspense,useState} from "react";
 import {Button} from "@/components/ui/button";
 import MathText from "./MathText";
-import GraphPlotPractice from "./GraphPlotPractice";
+const GraphPlotPractice=lazy(()=>import("./GraphPlotPractice"));
 import {isShortAnswer,type QuestionOptions} from "./question-types";
 import {isTextDraft,usePracticeDraft,type DraftScope} from "./practice-resume";
 
@@ -11,7 +11,7 @@ type Props={q:{id:string;options:QuestionOptions;explanation:string};result?:{re
 export default function ShortAnswerPractice(props:Props){
  const options=props.q.options;
  if(!isShortAnswer(options))return null;
- if(options.plot)return <GraphPlotPractice key={props.q.id} plot={options.plot} result={props.result} tutor={props.tutor} disabled={props.disabled} draftScope={props.draftScope} explanation={props.q.explanation} onAnswer={props.onAnswer} onRetry={props.onRetry}/>;
+ if(options.plot)return <Suspense fallback={<p role="status">Loading graph…</p>}><GraphPlotPractice key={props.q.id} plot={options.plot} result={props.result} tutor={props.tutor} disabled={props.disabled} draftScope={props.draftScope} explanation={props.q.explanation} onAnswer={props.onAnswer} onRetry={props.onRetry}/></Suspense>;
  return <ShortTextPractice {...props}/>;
 }
 

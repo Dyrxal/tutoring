@@ -1,101 +1,136 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 import {StudentAvatar} from "./StudentAvatar";
-import {TutorHomeworkSummary,TutorHomeworkWorkspace,TutorStudentTasks} from "./NextTasks";
-import {automaticNextTask} from "./next-tasks";
+import {TutorHomeworkWorkspace} from "./NextTasks";
+import {assignmentDeadline,automaticNextTask,extraTaskItems,type ExtraTask} from "./next-tasks";
+import {activeTutorTasks,focusedAttempts,groupRows,lessonProgress,questionIndex,type QuestionIndexRow} from "./workspace-data";
 import type {TaskCourse,TaskAttempt} from "./next-tasks";
 
-type HomeworkExample={
- title:string;
- assigned:number;
- answered:number;
- correct:number;
- lastWorked?:string;
- remainingOnly?:boolean;
- overdue?:boolean;
-};
-
-function HomeworkProgress({assignments}:{assignments:HomeworkExample[]}){
- const complete=assignments.filter(task=>task.answered===task.assigned).length;
- const started=assignments.filter(task=>task.answered>0).length;
- return <details className="tutor-homework-progress">
-  <summary>
-   <strong>Homework progress</strong>
-   <span>{complete} complete · {started-complete} in progress · {assignments.length-started} not started</span>
-  </summary>
-  <ul>{assignments.map(task=>{
-   const status=task.answered===task.assigned?"Complete":task.answered>0?"In progress":"Not started";
-   return <li key={task.title}>
-    <div className="tutor-homework-task-heading">
-     <strong>{task.title}</strong>
-     <span>{status}{task.overdue&&status!=="Complete"&&<span className="tutor-homework-overdue"> · Overdue</span>}</span>
-    </div>
-    <progress aria-label={`${task.title} questions answered`} value={task.answered} max={task.assigned}/>
-    <small>{task.answered} of {task.assigned} {task.remainingOnly?"assigned remaining questions":"assigned questions"} answered</small>
-    {task.lastWorked&&<small>Last worked on {task.lastWorked} · {task.correct} of {task.answered} correct</small>}
-   </li>;
-  })}</ul>
- </details>;
-}
-
-type Props={students:any[];courses:TaskCourse[];enrolments:any[];records:any[];attemptRecords:TaskAttempt[];db:SupabaseClient|null;userId:string;enrol:(student:string,course:string)=>void;homeworkExamples?:Record<string,HomeworkExample[]>};
-const previewStudentB="e1111111-1111-4111-8111-111111111112";
+type Student={id:string;role:string;full_name?:string|null;email:string;avatar_key?:string|null;review_timezone?:string|null};
+type Enrolment={student_id:string;course_id:string};
+type LessonProgress={student_id:string;lesson_id:string;completed_at?:string|null;last_accessed_at?:string|null};
+type Props={students:Student[];courses:TaskCourse[];enrolments:Enrolment[];db:SupabaseClient|null;userId:string;enrol:(student:string,course:string)=>void};
+type Details={index:QuestionIndexRow[];attempts:TaskAttempt[];progress:LessonProgress[]};
+type RosterDetails=Details&{tasks:ExtraTask[]};
+type Filter="All students"|"Due next class"|"Overdue"|"Needs follow-up";
+const filters:Filter[]=["All students","Due next class","Overdue","Needs follow-up"];
 const lessons=(course:TaskCourse)=>course.modules.flatMap(chapter=>chapter.lessons);
-export function StudentsSection({students,courses,enrolments,records,attemptRecords,db,userId,enrol,homeworkExamples={}}:Props){
- const showDemoStudent=process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&db!==null;
- const studentProfiles=students.filter(student=>student.role==="student").map(student=>
-  showDemoStudent&&student.id===previewStudentB?{...student,full_name:"Alex Ngo"}:student
- );
- if(showDemoStudent)return <DemoStudentWorkspace {...{students:studentProfiles,courses,enrolments,records,attemptRecords,db,userId,enrol}}/>;
- if(!studentProfiles.length)return <div className="empty">Students appear after they create an account.</div>;
- return <div className="tutor-student-grid">
-  {studentProfiles.map(s=><div className="student-card" key={s.id}><div className="student-name"><StudentAvatar avatarKey={s.avatar_key} name={s.full_name||s.email}/><div><strong>{s.full_name||s.email}</strong><small>{s.email}</small></div></div>{courses.map(c=>{const enrolled=enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id);const done=records.filter(r=>r.student_id===s.id&&r.completed_at&&lessons(c).some(l=>l.id===r.lesson_id)).length;return <div className="student-course" key={c.id}><span>{c.title}</span>{enrolled?<span>{done} / {lessons(c).length} lessons complete</span>:<Button variant="outline" onClick={()=>enrol(s.id,c.id)}>Enrol</Button>}</div>})}{homeworkExamples[s.id]&&<HomeworkProgress assignments={homeworkExamples[s.id]}/>}<TutorStudentTasks key={`${userId}:${s.id}`} client={db} tutorId={userId} studentId={s.id} attempts={attemptRecords} timezone={s.review_timezone||"Australia/Sydney"} courses={courses.filter(c=>enrolments.some(e=>e.student_id===s.id&&e.course_id===c.id))} completed={records.filter(r=>r.student_id===s.id&&r.completed_at).map(r=>r.lesson_id)} lastLessonId={records.filter(r=>r.student_id===s.id).sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id}/></div>)}</div>;
+const displayName=(student:Student)=>process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&student.id==="e1111111-1111-4111-8111-111111111112"?"Alex Ngo":student.full_name||student.email;
+
+function includeIndex(courses:TaskCourse[],index:QuestionIndexRow[]){
+ const byLesson=groupRows(index,row=>row.lesson_id);
+ return courses.map(course=>({...course,modules:course.modules.map(chapter=>({...chapter,lessons:chapter.lessons.map(lesson=>({
+  ...lesson,questions:byLesson.get(lesson.id)??lesson.questions
+ }))}))}));
+}
+function enrolledCourses(courses:TaskCourse[],enrolments:Enrolment[],studentId:string){
+ const ids=new Set(enrolments.filter(row=>row.student_id===studentId).map(row=>row.course_id));
+ return courses.filter(course=>ids.has(course.id));
 }
 
-function DemoStudentWorkspace({students,courses,enrolments,records,attemptRecords,db,userId,enrol}:Props){
+export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Props){
  const [studentId,setStudentId]=useState<string|null>(null);
  const [tab,setTab]=useState<"Homework"|"Courses">("Homework");
  const [enrolOpen,setEnrolOpen]=useState(false);
  const [courseId,setCourseId]=useState("");
+ const [filter,setFilter]=useState<Filter>("All students");
+ const [revision,setRevision]=useState(0);
+ const [roster,setRoster]=useState<{revision:number;data?:RosterDetails;error?:string}>();
+ const [details,setDetails]=useState<{studentId:string;scope:string;data?:Details;error?:string}>();
  const student=students.find(row=>row.id===studentId);
- function taskProps(id:string,timezone?:string){
-  const activity=records.filter(row=>row.student_id===id);
-  return {
-   studentId:id,tutorId:userId,client:db,timezone,attempts:attemptRecords,
-   courses:courses.filter(course=>enrolments.some(row=>row.student_id===id&&row.course_id===course.id)),
-   completed:activity.filter(row=>row.completed_at).map(row=>row.lesson_id),
-   lastLessonId:activity.sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id,
-  };
- }
- if(!student)return <div className="tutor-student-grid">
-  {students.map(row=>{
-   const name=row.full_name||row.email;
-   const props=taskProps(row.id,row.review_timezone||undefined);
-   return <button type="button" className="student-card tutor-student-link" key={row.id} onClick={()=>{
-    setStudentId(row.id);setTab("Homework");setEnrolOpen(false);setCourseId("");
-   }}>
-    <span className="student-name"><StudentAvatar avatarKey={row.avatar_key} name={name}/><strong>{name}</strong></span>
-    <span className="tutor-student-courses">{props.courses.map(course=>course.title).join(" · ")||"No courses enrolled"}</span>
-    <TutorHomeworkSummary {...props}/>
-   </button>;
-  })}
-  <div className="student-card">
-   <div className="student-name">
-    <StudentAvatar avatarKey={sampleAlex.avatar_key} name={sampleAlex.full_name}/>
-    <div><strong>{sampleAlex.full_name}</strong><small>Sample student</small></div>
-   </div>
-   <HomeworkProgress assignments={homeworkExamplesByStudent[sampleAlex.id]}/>
-  </div>
- </div>;
+ const studentCourses=useMemo(()=>studentId?enrolledCourses(courses,enrolments,studentId):[],[courses,enrolments,studentId]);
+ const studentLessonIds=studentCourses.flatMap(lessons).map(lesson=>lesson.id);
+ const studentScope=JSON.stringify([revision,studentLessonIds]);
+ const activeRoster=roster?.revision===revision?roster:undefined;
+ const activeDetails=details?.studentId===studentId&&details.scope===studentScope?details:undefined;
 
- const name=student.full_name||student.email;
- const props=taskProps(student.id,student.review_timezone||undefined);
+ useEffect(()=>{
+  if(!db||studentId)return;
+  let active=true;
+  void activeTutorTasks(db).then(async tasks=>{
+   const [index,progress]=await Promise.all([questionIndex(db,tasks.map(task=>task.lesson_id)),lessonProgress(db)]);
+   const attempts=await focusedAttempts(db,index.map(row=>row.id));
+   if(active)setRoster({revision,data:{tasks,index,attempts,progress}});
+  }).catch(error=>{if(active)setRoster({revision,error:error.message})});
+  return()=>{active=false};
+ },[db,studentId,revision,userId]);
+
+ useEffect(()=>{
+  if(!db||!studentId)return;
+  let active=true;
+  void Promise.all([questionIndex(db,studentLessonIds),lessonProgress(db,studentId)]).then(async ([index,progress])=>{
+   const attempts=await focusedAttempts(db,index.map(row=>row.id),studentId);
+   if(active)setDetails({studentId,scope:studentScope,data:{index,attempts,progress}});
+  }).catch(error=>{if(active)setDetails({studentId,scope:studentScope,error:error.message})});
+  return()=>{active=false};
+ },[db,studentId,studentScope,userId]);
+
+ if(!students.length)return <div className="empty">Students appear after they create an account.</div>;
+ if(!student){
+  const data=activeRoster?.data;
+  const taskRows=groupRows(data?.tasks??[],row=>row.student_id);
+  const attempts=groupRows(data?.attempts??[],row=>row.student_id);
+  const progress=groupRows(data?.progress??[],row=>row.student_id);
+  const indexedCourses=includeIndex(courses,data?.index??[]);
+  const rows=students.flatMap(row=>{
+   const enrolled=enrolledCourses(indexedCourses,enrolments,row.id);
+   const assigned=extraTaskItems(taskRows.get(row.id)??[],row.id,enrolled,
+    (progress.get(row.id)??[]).filter(item=>item.completed_at).map(item=>item.lesson_id),undefined,attempts.get(row.id)).filter(item=>!item.completed);
+   const groups=groupRows(assigned,item=>JSON.stringify([item.row.assigned_at,item.row.assigned_by]));
+   const matches={
+    "All students":true,
+    "Due next class":assigned.some(item=>item.row.due_next_class),
+    "Overdue":assigned.some(item=>assignmentDeadline(item.row,row.review_timezone??undefined).startsWith("Overdue")),
+    "Needs follow-up":assigned.some(item=>assignmentDeadline(item.row,row.review_timezone??undefined).startsWith("Overdue")||item.answeredCount===0)
+   };
+   return matches[filter]?[{row,enrolled,groups}]:[];
+  });
+  return <>
+   <nav className="tutor-homework-filters" aria-label="Filter students by homework">
+    {filters.map(option=><Button key={option} type="button" variant={filter===option?"default":"outline"} aria-pressed={filter===option}
+     disabled={option!=="All students"&&!!db&&!data} onClick={()=>setFilter(option)}>{option}</Button>)}
+   </nav>
+   {filter==="Needs follow-up"&&<p className="muted">Shows students with overdue or unstarted homework.</p>}
+   {db&&!activeRoster&&<p role="status">Loading homework summaries…</p>}
+   {activeRoster?.error&&<p role="alert">Homework summaries could not be loaded. <Button variant="outline" onClick={()=>setRevision(value=>value+1)}>Try again</Button></p>}
+   {data&&!rows.length&&<p>No students match this filter.</p>}
+   <div className="tutor-student-grid">
+    {rows.map(({row,enrolled,groups})=>{
+     const name=displayName(row);
+     return <button type="button" className="student-card tutor-student-link" key={row.id} onClick={()=>{
+      setStudentId(row.id);setTab("Homework");setEnrolOpen(false);setCourseId("");
+     }}>
+      <span className="student-name"><StudentAvatar avatarKey={row.avatar_key} name={name}/><strong>{name}</strong></span>
+      <span className="tutor-student-courses">{enrolled.map(course=>course.title).join(" · ")||"No courses enrolled"}</span>
+      {data&&(groups.size?<span className="roster-assignment-summary">
+       {[...groups].map(([key,items])=>{
+        const first=items[0];
+        const remaining=items.reduce((total,item)=>total+Math.max(0,item.requiredCount-item.answeredCount),0);
+        const title=items.length===1?first.task.lesson.title:`${first.task.lesson.title} + ${items.length-1} more`;
+        return <span key={key}><strong>{title}</strong> <small>{remaining?remaining+" questions remaining":"Lesson completion pending"} · {assignmentDeadline(first.row,row.review_timezone??undefined)}</small></span>;
+       })}
+      </span>:<small className="muted">No open homework</small>)}
+     </button>;
+    })}
+   </div>
+  </>;
+ }
+
+ const activity=activeDetails?.data?.progress??[];
+ const props={
+  studentId:student.id,tutorId:userId,client:db,timezone:student.review_timezone??undefined,
+  attempts:activeDetails?.data?.attempts??[],
+  courses:includeIndex(studentCourses,activeDetails?.data?.index??[]),
+  completed:activity.filter(row=>row.completed_at).map(row=>row.lesson_id),
+  lastLessonId:[...activity].sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id,
+ };
+ const name=displayName(student);
  const unenrolled=courses.filter(course=>!props.courses.some(enrolled=>enrolled.id===course.id));
  const next=automaticNextTask(props.courses,props.completed,props.lastLessonId);
  return <section className="tutor-student-workspace" aria-label={name}>
-  <button type="button" className="back" onClick={()=>setStudentId(null)}>← Students</button>
+  <button type="button" className="back" onClick={()=>{setStudentId(null);setRevision(value=>value+1)}}>← Students</button>
   <header className="student-name">
    <StudentAvatar avatarKey={student.avatar_key} name={name}/>
    <div><h2>{name}</h2><small>{student.email}</small></div>
@@ -104,7 +139,10 @@ function DemoStudentWorkspace({students,courses,enrolments,records,attemptRecord
    {(["Homework","Courses"] as const).map(section=><Button type="button" key={section}
     variant={tab===section?"default":"outline"} aria-pressed={tab===section} onClick={()=>setTab(section)}>{section}</Button>)}
   </nav>
-  {tab==="Homework"?<TutorHomeworkWorkspace key={student.id} {...props}/>:<section aria-label="Courses">
+  {tab==="Homework"?db&&!activeDetails?.data?
+   <div><p role={activeDetails?.error?"alert":"status"}>{activeDetails?.error?"Homework details could not be loaded.":"Loading this student’s homework…"}</p>
+    {activeDetails?.error&&<Button variant="outline" onClick={()=>setRevision(value=>value+1)}>Try again</Button>}</div>:
+   <TutorHomeworkWorkspace key={student.id} {...props}/>:<section aria-label="Courses">
    <div className="next-task-row"><h3>Enrolled courses</h3>
     {unenrolled.length>0&&<Button variant="outline" aria-expanded={enrolOpen} onClick={()=>setEnrolOpen(!enrolOpen)}>Enrol in a course</Button>}
    </div>
@@ -125,24 +163,4 @@ function DemoStudentWorkspace({students,courses,enrolments,records,attemptRecord
    {next&&<div className="student-course"><strong>Automatic next task</strong><span>{next.lesson.title}</span></div>}
   </section>}
  </section>;
-}
-
-// Preview fixtures are display-only in the regular Students view.
-const sampleAlex={id:"sample-alex",role:"student",full_name:"Alex Taylor",email:"alex@example.test",avatar_key:"book"};
-const sampleStudents=[sampleAlex,{id:"sample-sam",role:"student",full_name:"Sam Morgan",email:"sam@example.test",avatar_key:"star"}];
-const sampleCourses:TaskCourse[]=[9,10].map(year=>({id:`sample-year-${year}`,title:`Year ${year} maths - VIC`,modules:[{id:`sample-chapter-${year}`,title:year===9?"Chapter 1: Reviewing number and financial mathematics":"Chapter 1: Linear relations",position:0,lessons:Array.from({length:year===9?108:109},(_,i)=>({id:`sample-${year}-${i}`,title:year===9&&i===0?"1A Integer operations":year===9&&i===4?"1E Ratios, rates and best buys":`Practice subchapter ${i+1}`,position:i,questions:[{id:`sample-question-${year}-${i}`}]}))}]}));
-const sampleRecords=Array.from({length:4},(_,i)=>({student_id:"sample-alex",lesson_id:`sample-9-${i}`,completed_at:"2026-11-01T00:00:00Z",last_accessed_at:`2026-11-0${i+1}T00:00:00Z`}));
-const homeworkExamplesByStudent:Record<string,HomeworkExample[]>={
- "sample-alex":[
-  {title:"1A Integer operations",assigned:8,answered:6,correct:4,lastWorked:"3 Dec"},
-  {title:"1B Fractions",assigned:8,answered:0,correct:0,overdue:true},
-  {title:"1C Percentages",assigned:8,answered:8,correct:7,lastWorked:"2 Dec"},
- ],
- "sample-sam":[
-  {title:"1E Ratios, rates and best buys",assigned:3,answered:1,correct:1,lastWorked:"3 Dec",remainingOnly:true},
- ],
-};
-export function SampleStudentsSection(){
- const [enrolments,setEnrolments]=useState([{student_id:"sample-alex",course_id:"sample-year-9"},{student_id:"sample-alex",course_id:"sample-year-10"},{student_id:"sample-sam",course_id:"sample-year-9"}]);
- return <StudentsSection homeworkExamples={homeworkExamplesByStudent} students={sampleStudents} courses={sampleCourses} enrolments={enrolments} records={sampleRecords} attemptRecords={[]} db={null} userId="sample-tutor" enrol={(student_id,course_id)=>setEnrolments(rows=>rows.some(row=>row.student_id===student_id&&row.course_id===course_id)?rows:[...rows,{student_id,course_id}])}/>;
 }

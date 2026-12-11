@@ -1,7 +1,7 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 
 // Tasks reference the existing lesson catalogue. Completion is never stored twice.
-export type TaskLesson={id:string;title:string;position:number;questions:{id:string}[]};
+export type TaskLesson={id:string;title:string;position:number;questionCount?:number;questions:{id:string}[]};
 export type TaskCourse={id:string;title:string;modules:{id:string;title:string;position:number;lessons:TaskLesson[]}[]};
 export type LessonTask={course:TaskCourse;chapter:TaskCourse["modules"][number];lesson:TaskLesson};
 export type QuestionScope="lesson"|"core"|"all";
@@ -11,7 +11,7 @@ export type ExtraTask={id:string;student_id:string;lesson_id:string;assigned_by:
 export type TaskSelection={id:string;lesson_id:string;sort_order:number;question_scope?:QuestionScope}&HomeworkDeadline;
 
 export function practiceTasks(courses:TaskCourse[]):LessonTask[]{
- return courses.flatMap(course=>[...course.modules].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).flatMap(chapter=>[...chapter.lessons].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).filter(lesson=>lesson.questions.length>0).map(lesson=>({course,chapter,lesson}))));
+ return courses.flatMap(course=>[...course.modules].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).flatMap(chapter=>[...chapter.lessons].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)).filter(lesson=>(lesson.questionCount??lesson.questions.length)>0).map(lesson=>({course,chapter,lesson}))));
 }
 export function availableHomeworkTopics(courses:TaskCourse[],completed:string[],assigned:ReadonlySet<string>,studentId:string,attempts:TaskAttempt[]):LessonTask[]{
  const done=new Set(completed);
@@ -27,9 +27,10 @@ export function requiredTaskQuestions(lesson:TaskLesson,scope:QuestionScope){
 }
 export function questionRequirement(lesson:TaskLesson,scope:QuestionScope,studentId:string,attempts:TaskAttempt[]){
  const required=requiredTaskQuestions(lesson,scope);
+ const requiredCount=lesson.questionCount===undefined?required.length:scope==="all"?lesson.questionCount:Math.min(8,lesson.questionCount);
  const answered=new Set(attempts.filter(attempt=>attempt.student_id===studentId&&(attempt.attempt_context??"lesson")==="lesson").map(attempt=>attempt.question_id));
  const answeredCount=required.filter(question=>answered.has(question.id)).length;
- return {requiredCount:required.length,answeredCount,completed:required.length>0&&answeredCount===required.length};
+ return {requiredCount,answeredCount,completed:requiredCount>0&&answeredCount===requiredCount};
 }
 export function requirementLabel(scope?:QuestionScope){
  return scope==="all"?"All core + optional questions":scope==="core"?"All core questions":"Complete the lesson";
@@ -58,9 +59,9 @@ export function extraTaskItems(rows:ExtraTask[],studentId:string,courses:TaskCou
 export function taskSaveError(error:{code?:string;message?:string}|null):string{
  return error?.code&&["PGRST202","PGRST205","42P01","42883"].includes(error.code)?"Tutor-added tasks need their one-time database setup. Run 20261012_next_tasks.sql in Supabase SQL Editor.":error?.message||"Tasks could not be saved. Please retry.";
 }
-export async function fetchExtraTasks(client:SupabaseClient,studentId:string){
+export async function fetchExtraTasks(client:SupabaseClient,studentId:string,activeOnly=false){
  const rows:ExtraTask[]=[];
- for(let offset=0;;offset+=500){const {data,error}=await client.from("student_lesson_tasks").select("*").eq("student_id",studentId).order("assigned_at").order("sort_order").order("id").range(offset,offset+499);if(error)throw new Error(taskSaveError(error));rows.push(...(data||[]));if((data||[]).length<500)return rows;}
+ for(let offset=0;;offset+=500){let request=client.from("student_lesson_tasks").select("*").eq("student_id",studentId);if(activeOnly)request=request.is("removed_at",null);const {data,error}=await request.order("assigned_at").order("sort_order").order("id").range(offset,offset+499);if(error)throw new Error(taskSaveError(error));rows.push(...(data||[]));if((data||[]).length<500)return rows;}
 }
 export async function addExtraTasks(client:SupabaseClient,tutorId:string,studentId:string,items:TaskSelection[]){
  const {data,error}=await client.rpc("assign_student_lesson_tasks",{p_tutor_id:tutorId,p_student_id:studentId,p_items:items});

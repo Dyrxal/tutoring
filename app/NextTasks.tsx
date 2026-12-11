@@ -6,13 +6,13 @@ import {Button} from "@/components/ui/button";
 import {availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,assignmentDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
 
 type Shared={client:SupabaseClient|null;studentId:string;courses:TaskCourse[];completed:string[];lastLessonId?:string|null;attempts?:TaskAttempt[];progressReady?:boolean;timezone?:string};
-export function useExtraTasks(client:SupabaseClient|null,studentId:string,actorId:string){
+export function useExtraTasks(client:SupabaseClient|null,studentId:string,actorId:string,activeOnly=false){
  const [rows,setRows]=useState<ExtraTask[]>([]),[error,setError]=useState(""),[loading,setLoading]=useState(!!client),alive=useRef(false),revision=useRef(0);
- async function reload(){if(!client||!alive.current)return;const generation=++revision.current;setLoading(true);setError("");try{const data=await fetchExtraTasks(client,studentId);if(alive.current&&revision.current===generation)setRows(data)}catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}finally{if(alive.current&&revision.current===generation)setLoading(false)}}
+ async function reload(){if(!client||!alive.current)return;const generation=++revision.current;setLoading(true);setError("");try{const data=await fetchExtraTasks(client,studentId,activeOnly);if(alive.current&&revision.current===generation)setRows(data)}catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}finally{if(alive.current&&revision.current===generation)setLoading(false)}}
  useEffect(()=>{alive.current=true;setRows([]);setError("");setLoading(!!client);void reload();
   const subscription=client?.auth.onAuthStateChange((_event,session)=>{if(session?.user.id!==actorId){alive.current=false;revision.current++}}).data.subscription;
   return()=>{alive.current=false;revision.current++;subscription?.unsubscribe()};
- },[client,studentId,actorId]);
+ },[client,studentId,actorId,activeOnly]);
  return {rows,setRows,error,setError,loading,alive,revision,reload};
 }
 function TaskTitle({task}:{task:LessonTask}){return <div className="next-task-copy"><h3>{task.lesson.title}</h3><p>{task.course.title} · {task.chapter.title}</p></div>}
@@ -86,22 +86,16 @@ export function TutorHomeworkSummary({client,studentId,tutorId,courses,completed
   active.length?`${active.length} open · ${overdue} overdue`:"No open homework"}</small>;
 }
 
-export function TutorHomeworkWorkspace(props:TutorTasksProps){
- const tasks=useExtraTasks(props.client,props.studentId,props.tutorId);
- return <TutorExtraTaskEditor {...props} tasks={tasks} workspace/>;
-}
-
-export function TutorStudentTasks(props:TutorTasksProps){
- const [open,setOpen]=useState(false),automatic=automaticNextTask(props.courses,props.completed,props.lastLessonId);
- const tasks=useExtraTasks(open?props.client:null,props.studentId,props.tutorId);
- return <div className="tutor-student-tasks"><div className="next-task-row"><div><strong>Next task</strong><p className="muted">{automatic?.lesson.title||(practiceTasks(props.courses).length?"All practice subchapters completed":props.courses.length?"Add practice questions to start":"Enrol in a course to start")}</p></div><Button variant="outline" aria-expanded={open} aria-controls={`student-tasks-${props.studentId}`} onClick={()=>setOpen(!open)}>{open?"Close tasks":"Manage extra tasks"}</Button></div>{open&&<TutorExtraTaskEditor {...props} tasks={tasks}/>}</div>;
-}
-function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLessonId,attempts=[],timezone="Australia/Sydney",tasks,workspace=false}:TutorTasksProps&{tasks:ReturnType<typeof useExtraTasks>;workspace?:boolean}){
+export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,completed,attempts=[],timezone="Australia/Sydney"}:TutorTasksProps){
+ const tasks=useExtraTasks(client,studentId,tutorId);
  const {rows,setRows,error,setError,loading,alive,revision,reload}=tasks,[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
- const automatic=automaticNextTask(courses,completed,lastLessonId),items=extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,attempts),assigned=new Set(items.map(item=>item.task.lesson.id)),available=availableHomeworkTopics(courses,completed,assigned,studentId,attempts),shown=available.filter(task=>(!courseId||task.course.id===courseId)&&(!chapterId||task.chapter.id===chapterId)),chapters=courses.filter(course=>!courseId||course.id===courseId).flatMap(course=>course.modules.map(chapter=>({course,chapter}))),active=items.filter(item=>!item.completed),finished=items.filter(item=>item.completed);
- const previewHistory=process.env.NEXT_PUBLIC_LMS_TARGET==="preview";
- const tracked=previewHistory?extraTaskItems(rows,studentId,courses,completed,undefined,attempts,true):items;
- const history=previewHistory?tracked.filter(item=>item.row.removed_at||item.completed).reverse():finished;
+ const tracked=extraTaskItems(rows,studentId,courses,completed,undefined,attempts,true);
+ const active=tracked.filter(item=>!item.row.removed_at&&!item.completed);
+ const history=tracked.filter(item=>item.row.removed_at||item.completed).reverse();
+ const assigned=new Set(tracked.filter(item=>!item.row.removed_at).map(item=>item.task.lesson.id));
+ const available=availableHomeworkTopics(courses,completed,assigned,studentId,attempts);
+ const shown=available.filter(task=>(!courseId||task.course.id===courseId)&&(!chapterId||task.chapter.id===chapterId));
+ const chapters=courses.filter(course=>!courseId||course.id===courseId).flatMap(course=>course.modules.map(chapter=>({course,chapter})));
  const previewDeadlines=process.env.NEXT_PUBLIC_LMS_TARGET==="preview";
  const [deadlineMode,setDeadlineMode]=useState<"none"|"next_class"|"date">("none");
  const deadlineMissing=previewDeadlines&&deadlineMode==="date"&&!dueDate;
@@ -180,18 +174,18 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
    })}</div></details>)}</>:<p className="muted">No unassigned, unfinished practice subchapters match these filters.</p>}</fieldset>
    <div className="next-task-row"><span className="muted">{selected.length} selected across all filters</span><Button disabled={!client||saving||deadlineMissing||(!selected.length&&!pending.current)} onClick={()=>void save()}><Plus size={16}/>{saving?"Saving…":error&&pending.current?"Retry saving":"Add selected subchapters"}</Button></div>
  </>;
- const historyPanel=(previewHistory||history.length>0)&&<details className="completed-tasks">
-    <summary>{previewHistory?"Assigned task history":"Completed tutor-added tasks"} ({history.length})</summary>
+ const historyPanel=<details className="completed-tasks">
+    <summary>Assigned task history ({history.length})</summary>
     {history.length===0?<p className="muted">No past assignments yet.</p>:history.map(({row,task,completed,answeredCount,requiredCount})=>
      <div className="next-task-row" key={row.id}>
-      <div><TaskTitle task={task}/>{previewHistory&&<p className="muted">{answeredCount} of {requiredCount} assigned questions answered</p>}</div>
-      <span>{!previewHistory?"Completed":row.manually_cleared?"Manually cleared":row.removed_at?"Unfinished · Hidden":"Completed by student"}</span>
-      {workspace&&<div className="homework-task-actions">{assignmentEdits(row,task,completed)}</div>}
+      <div><TaskTitle task={task}/><p className="muted">{answeredCount} of {requiredCount} assigned questions answered</p></div>
+      <span>{row.manually_cleared?"Manually cleared":row.removed_at?"Unfinished · Hidden":"Completed by student"}</span>
+      <div className="homework-task-actions">{assignmentEdits(row,task,completed)}</div>
      </div>)}
    </details>;
- return <div className={workspace?"homework-workspace":"extra-task-editor"} id={`student-tasks-${studentId}`}>
+ return <div className="homework-workspace" id={`student-tasks-${studentId}`}>
   {loading?<p role="status">Loading tasks…</p>:<>
-   {workspace?<><details className="homework-assign">
+   <details className="homework-assign">
     <summary>Assign homework</summary>
     <div className="homework-assign-form">{assignmentForm}</div>
    </details><h3>Active homework</h3>
@@ -216,13 +210,7 @@ function TutorExtraTaskEditor({client,studentId,tutorId,courses,completed,lastLe
      </details>;
     })}
     {historyPanel}
-   </>:<>
-    <p className="muted">Choose practice lessons, the questions to complete and a due date. Tasks clear when the student answers every required question.</p>
-    {active.length>0&&<div><h4>Tutor-added tasks ({active.length})</h4>{active.map(({row,task,isAutomatic})=><div className="next-task-row" key={row.id}><div><TaskTitle task={task}/><p className="muted">{requirementLabel(row.question_scope)} · {assignmentDeadline(row,timezone)}</p></div><div>{isAutomatic&&<span className="muted">Also the automatic next task </span>}{previewHistory&&<Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"clear")}>Mark complete manually</Button>}
-    <Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"hide")}>{previewHistory?"Hide unfinished task":"Remove extra task"}</Button></div></div>)}</div>}
-    {historyPanel}
-    {assignmentForm}
-   </>}
+
   </>}
   {error&&<div className="report-error" role="alert"><p>{error}</p>{error.includes("one-time database setup")&&<a href="/setup/20261012_next_tasks.sql" download>Download next-task setup SQL</a>}<Button variant="outline" disabled={saving} onClick={()=>pending.current?void save():void reload()}>{pending.current?"Retry saving":"Reload tasks"}</Button></div>}{notice&&<p className="task-success" role="status">{notice}</p>}
  </div>;

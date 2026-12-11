@@ -5,7 +5,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import {Calculator,Check,ClipboardCheck,Coins,Crown,Grid2X2,Lightbulb,MoonStar,NotebookPen,Orbit,Pi,Shapes,Sparkles,Zap,type LucideIcon} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {StudentAvatar} from "./StudentAvatar";
-import {useDemoRows,useDemoSave} from "./demo-tutor-data";
+import {shopRewardsTable,useEngagementRows,useEngagementSave} from "./engagement-data";
 import {localReviewDate,reviewDateLabel} from "./mistake-review";
 
 const categories=["Avatars","Name badges","Name icons","Nameplates"] as const;
@@ -38,7 +38,7 @@ function RewardPreview({reward}:{reward:Reward}){
 }
 
 export default function ShopWorkspace({client,avatarKey,tutor}:{client:SupabaseClient|null;avatarKey?:string|null;tutor:boolean}){
- const data=useDemoRows<ShopItem>(client,"demo_shop_rewards");
+ const data=useEngagementRows<ShopItem>(client,shopRewardsTable);
  const rewards=styles.flatMap(style=>data.rows.filter(item=>item.template===style.id).map(item=>({...style,...item})));
  if(data.loading||data.error)return <div className="student-shop"><header className="shop-heading"><h1>Shop</h1></header>
   {data.error?<><p role="alert">Shop items couldn’t be loaded.</p><Button variant="outline" onClick={data.reload}>Try again</Button></>:<p role="status">Loading rewards…</p>}
@@ -47,16 +47,16 @@ export default function ShopWorkspace({client,avatarKey,tutor}:{client:SupabaseC
 }
 
 function ManageShop({client,rewards,reload}:{client:SupabaseClient;rewards:Reward[];reload:()=>void}){
- const {pending,feedback,save}=useDemoSave(reload);
+ const {pending,feedback,save}=useEngagementSave(reload);
  const today=localReviewDate("Australia/Sydney");
  async function submitReward(values:FormData,reward?:Reward){
   const fields={name:String(values.get("name")).trim(),description:String(values.get("description")).trim(),
    points:Number(values.get("points")),template:String(values.get("template")),expires_on:String(values.get("expires_on"))||null};
-  return save(()=>reward?client.from("demo_shop_rewards").update(fields).eq("id",reward.id).select("id").single():
-   client.from("demo_shop_rewards").insert(fields),reward?"Shop item updated.":"Item added to the shop.");
+  return save(()=>reward?client.from(shopRewardsTable).update(fields).eq("id",reward.id).select("id").single():
+   client.from(shopRewardsTable).insert(fields),reward?"Shop item updated.":"Item added to the shop.");
  }
  return <div className="student-shop">
-  <header className="shop-heading"><h1>Shop</h1><p>Manage the rewards students see in the demo.</p></header>
+  <header className="shop-heading"><h1>Shop</h1><p>Manage the rewards students can try on.</p></header>
   {feedback&&<p className="engagement-feedback" role={feedback.error?"alert":"status"}>{feedback.text}</p>}
   <section className="engagement-controls" aria-label="Manage shop items">
    <details><summary>Add a shop item</summary><RewardForm pending={pending} onSave={submitReward}/></details>
@@ -65,7 +65,7 @@ function ManageShop({client,rewards,reload}:{client:SupabaseClient;rewards:Rewar
      <summary><strong>{reward.name}</strong> <span>{reward.points} pts · {reward.hidden?"Hidden":reward.expires_on&&reward.expires_on<today?"Expired":reward.expires_on?`Ends ${reviewDateLabel(reward.expires_on)}`:"Available"}</span></summary>
      <RewardForm reward={reward} pending={pending} onSave={submitReward}/>
     </details>
-    <Button size="sm" variant="outline" disabled={pending} aria-label={`${reward.hidden?"Restore":"Hide"} ${reward.name}`} onClick={()=>void save(()=>client.from("demo_shop_rewards").update({hidden:!reward.hidden}).eq("id",reward.id).select("id").single(),reward.hidden?"Item restored.":"Item hidden from the shop.")}>{reward.hidden?"Restore":"Hide"}</Button>
+    <Button size="sm" variant="outline" disabled={pending} aria-label={`${reward.hidden?"Restore":"Hide"} ${reward.name}`} onClick={()=>void save(()=>client.from(shopRewardsTable).update({hidden:!reward.hidden}).eq("id",reward.id).select("id").single(),reward.hidden?"Item restored.":"Item hidden from the shop.")}>{reward.hidden?"Restore":"Hide"}</Button>
    </li>)}</ul>
   </section>
  </div>;

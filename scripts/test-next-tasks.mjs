@@ -1,6 +1,6 @@
 import ts from 'typescript';import fs from 'node:fs';import vm from 'node:vm';import path from 'node:path';import {createRequire} from 'node:module';import assert from 'node:assert/strict';import test from 'node:test';import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';
 const require=createRequire(import.meta.url),cache=new Map();
-function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>{if(name==='@/components/ui/button')return {Button:({variant,...props})=>React.createElement('button',props)};if(name.startsWith('.')){const base=path.resolve(path.dirname(file),name);return load(fs.existsSync(base+'.ts')?base+'.ts':base+'.tsx')}return require(name)}});cache.set(file,exports);return exports}
+function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,process:{env:{NEXT_PUBLIC_LMS_TARGET:"preview"}},require:name=>{if(name==='@/components/ui/button')return {Button:({variant,...props})=>React.createElement('button',props)};if(name.startsWith('.')){const base=path.resolve(path.dirname(file),name);return load(fs.existsSync(base+'.ts')?base+'.ts':base+'.tsx')}return require(name)}});cache.set(file,exports);return exports}
 const api=load('app/next-tasks.ts'),ui=load('app/NextTasks.tsx');
 const lesson=(id,position,questionCount=21)=>({id,title:`Subchapter ${id}`,position,questions:Array.from({length:questionCount},(_,i)=>({id:`${id}-q${i}`}))});
 const courses=[{id:'y9',title:'Year 9',modules:[{id:'ch2',title:'Chapter 2',position:1,lessons:[lesson('c',0)]},{id:'ch1',title:'Chapter 1',position:0,lessons:[lesson('b',2),lesson('intro',0,0),lesson('a',1)]}]},{id:'y10',title:'Year 10',modules:[{id:'ch10',title:'Chapter 1',position:0,lessons:[lesson('intro10',0,0),lesson('d',1),lesson('e',2)]}]}];
@@ -37,15 +37,15 @@ test('uncertain save retries reuse IDs, retain expected tutor and never return u
 test('student and tutor summaries render distinct next tasks, empty shells and accessible controls',()=>{
  const render=(Component,props)=>renderToStaticMarkup(React.createElement(Component,props));const common={client:null,studentId:'s',courses,completed:['a'],lastLessonId:'a'};
  const student=render(ui.StudentNextTasks,{...common,onOpen:()=>{}});assert(student.includes('Your next task'));assert(student.includes('Subchapter b'));assert(!student.includes('Subchapter a'));assert(student.includes('updates automatically'));assert(!student.includes('Manage extra tasks'));
- const tutor=render(ui.TutorStudentTasks,{...common,tutorId:'t'});assert(tutor.includes('Manage extra tasks'));assert(tutor.includes('aria-expanded="false"'));assert(tutor.includes('student-tasks-s'));
+ const tutor=render(ui.TutorHomeworkWorkspace,{...common,tutorId:'t'});assert(tutor.includes('Assign homework'));assert(tutor.includes('Assigned task history'));assert(tutor.includes('student-tasks-s'));
  const shell=render(ui.StudentNextTasks,{...common,courses:[{id:'shell',title:'Shell',modules:[]}],onOpen:()=>{}});assert(shell.includes('when your tutor adds questions'));assert(!shell.includes('completed all'));
 });
 test('migration and UI enforce tutor-only writes, enrolment, retry safety, account guards and preservation',()=>{
- const sql=fs.readFileSync('supabase/migrations/20261012_next_tasks.sql','utf8'),uiSource=fs.readFileSync('app/NextTasks.tsx','utf8'),page=fs.readFileSync('app/page.tsx','utf8')+fs.readFileSync('app/StudentsSection.tsx','utf8');
+ const sql=fs.readFileSync('supabase/migrations/20261012_next_tasks.sql','utf8'),uiSource=fs.readFileSync('app/NextTasks.tsx','utf8'),page=fs.readFileSync('app/Workspace.tsx','utf8')+fs.readFileSync('app/StudentsSection.tsx','utf8');
  assert.equal(sql,fs.readFileSync('public/setup/20261012_next_tasks.sql','utf8'));assert(sql.includes('enable row level security'));assert(sql.includes('student_id=auth.uid()'));assert(sql.includes('e.student_id=auth.uid()'));assert(sql.includes('e.student_id=p_student_id'));assert(sql.includes('actor is distinct from p_tutor_id'));assert(sql.includes('auth.uid() is distinct from p_tutor_id'));assert(sql.includes('not public.is_tutor()'));assert(sql.includes('where removed_at is null'));assert(sql.includes('where id=p_student_id and role=\'student\' for update'));assert(sql.includes('An uncertain-save retry returns its original row'));
  assert(!/\b(delete from|drop table|truncate)\b/i.test(sql));assert(!/\b(insert into|update|delete from) public\.(questions|lessons|lesson_progress|practice_attempts|enrolments)\b/i.test(sql));assert(!/create policy[^;]+for (insert|update|all)/i.test(sql));assert(sql.includes('revoke all on public.student_lesson_tasks from public,anon,authenticated'));assert(sql.includes('grant select on public.student_lesson_tasks to authenticated'));
  assert(uiSource.includes('session?.user.id!==actorId'));assert(uiSource.includes('revision.current!==generation'));assert(uiSource.includes('pending.current??targetIds.map'));assert(uiSource.includes('pending.current=selection'));assert(uiSource.includes('lock.current=true'));assert(uiSource.indexOf('await addExtraTasks')<uiSource.indexOf('setRows(v=>mergeExtraTasks'));
- assert(page.includes('<StudentNextTasks key={userId}'));assert(page.includes('TutorStudentTasks key={`${userId}:${s.id}`}'));assert(page.includes('e.student_id===s.id&&e.course_id===c.id'));assert(page.includes('r.student_id===s.id&&r.completed_at'));
+ assert(page.includes('<StudentNextTasks key={userId}'));assert(page.includes('<StudentsSection key={userId}'));assert(page.includes('TutorHomeworkWorkspace key={student.id}'));assert(page.includes('enrolments.filter(row=>row.student_id===studentId)'));assert(page.includes('courses.filter(course=>ids.has(course.id))'));assert(page.includes('activity.filter(row=>row.completed_at)'));
 });
 
 test('dashboard assignment-only mode does not duplicate the existing automatic continue card',()=>{
@@ -94,4 +94,15 @@ test('homework choices exclude completed topics even when optional questions rem
  const available=api.availableHomeworkTopics(courses,['a'],new Set(['b']),'s',attempts);
  assert.deepEqual(Array.from(available,task=>task.lesson.id),['d','e']);
  assert.deepEqual(Array.from(api.availableHomeworkTopics(courses,[],new Set(),'other',attempts),task=>task.lesson.id),['a','b','c','d','e']);
+});
+
+test('a catalogue count keeps unopened lessons discoverable without counting them as answered',()=>{
+ const summaryLesson={...lesson('summary',0),questionCount:21,questions:[]};
+ const summary=[{id:'year',title:'Year 9',modules:[{id:'chapter',title:'Chapter one',position:0,lessons:[summaryLesson]}]}];
+ assert.equal(api.automaticNextTask(summary,[]).lesson.id,'summary');
+ const task=extra('active','summary',{question_scope:'all'});
+ const [item]=api.extraTaskItems([task],'s',summary,[]);
+ assert.equal(item.requiredCount,21);
+ assert.equal(item.answeredCount,0);
+ assert.equal(item.completed,false);
 });

@@ -8,7 +8,7 @@ import LessonHelpMenu,{openHelpTarget} from "./LessonHelpMenu";
 import {configuredHelpChoices,type LessonTemplateConfig,type PracticeHelp} from "./lesson-template";
 import {savePracticeQuestion} from "./practice-resume";
 
-type Props={config?:LessonTemplateConfig;questions:{id:string}[];help:Record<string,PracticeHelp>;workedExampleAvailable:boolean;tutor:boolean;answered:number;coreCount:number;firstUnansweredId?:string;resumeKey?:string;initialQuestion?:()=>string|undefined;homework?:{notice:ReactNode;firstUnansweredId?:string;onNext?:()=>void};completed:boolean;canComplete:boolean;hasNext:boolean;onComplete:()=>Promise<void>;onNext:()=>void;children:ReactNode};
+type Props={config?:LessonTemplateConfig;questions:{id:string}[];help:Record<string,PracticeHelp>;workedExampleAvailable:boolean;tutor:boolean;answered:number;coreCount:number;firstUnansweredId?:string;resumeKey?:string;initialQuestion?:()=>string|undefined;homework?:{firstUnansweredId?:string;onNext?:()=>void};completed:boolean;canComplete:boolean;hasNext:boolean;onComplete:()=>Promise<void>;onNext:()=>void;children:ReactNode};
 export default function LessonPracticeTemplate({config,questions,help,workedExampleAvailable,tutor,answered,coreCount,firstUnansweredId,resumeKey,initialQuestion,homework,completed,canComplete,hasNext,onComplete,onNext,children}:Props){
  const enabled=config?.version===1&&config.enabled!==false;
  const choices=enabled?configuredHelpChoices(config,questions.slice(0,8).map(q=>q.id),help,workedExampleAvailable):[];
@@ -52,18 +52,17 @@ export default function LessonPracticeTemplate({config,questions,help,workedExam
  const firstHomework=questions.findIndex(q=>q.id===homework?.firstUnansweredId);
  return <>
   {helpMenu}
-  {homework?.notice}
   {homework&&firstHomework>=0&&<Button className="homework-continue" onClick={()=>select(firstHomework,`practice-question-${homework.firstUnansweredId}`)}>Continue homework</Button>}
   {!homework&&enabled&&firstUnanswered>=0&&<button type="button" className="core-resume-link" onClick={()=>select(firstUnanswered,`practice-question-${firstUnansweredId}`)}>Continue with first unanswered core question</button>}
-  <section className="question-deck" aria-label="Practice questions">
+  <section className={homework?"question-deck homework-question-deck":"question-deck"} aria-label="Practice questions">
    <header className="question-deck-header">
-    <p className="sr-only" role="status" aria-atomic="true">Question {current+1} of {cards.length} · {optional?"Suggested":"Core"}</p>
+    <p className="sr-only" role="status" aria-atomic="true">Question {current+1} of {cards.length} · {homework?"Required":optional?"Suggested":"Core"}</p>
     <div id={navigatorId} className="question-deck-navigator" data-open={navigatorOpen} aria-hidden={!navigatorOpen} inert={!navigatorOpen}>
     <nav className="question-deck-nav" aria-label="Jump to question">
      {cards.map((_,position)=>{
       const kind=position<coreCount?"core":"suggested";
       return <button type="button" data-kind={kind} key={questions[position]?.id??position}
-       aria-label={`Question ${position+1}, ${kind}`} aria-current={current===position?"step":undefined}
+       aria-label={`Question ${position+1}, ${homework?"required":kind}`} aria-current={current===position?"step":undefined}
        onClick={()=>select(position)}><span aria-hidden="true">{position+1}</span></button>;
      })}
     </nav>
