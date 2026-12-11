@@ -22,3 +22,7 @@ Recorded 11 December 2026, Sydney time. The starting revision is `a0e2454`, the 
 | Workspace source | 132,198 bytes | `app/Workspace.tsx`, including Content maintenance. |
 
 The calculation benchmarks use synthetic records and exclude network and browser rendering time. The deployment scope is the demo branch, using the existing database schema and question IDs.
+
+### Content inventory follow-up
+
+Recorded before the Content split. The current Content view fetches every full question row to decide which import buttons to show. Most buttons only need lesson counts, and the Chapter 1 pilot buttons only need saved prompts. The Content module will use catalogue counts and read prompts only for the pilot lessons. The actual import will still check the target lesson’s current rows before writing.
