@@ -1,28 +1,32 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {ChevronRight,Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,taskDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
+import {answeredLessonQuestions,availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,assignmentDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
 
 type Shared={client:SupabaseClient|null;studentId:string;courses:TaskCourse[];completed:string[];lastLessonId?:string|null;attempts?:TaskAttempt[];progressReady?:boolean;timezone?:string};
-export function useExtraTasks(client:SupabaseClient|null,studentId:string,actorId:string){
+export function useExtraTasks(client:SupabaseClient|null,studentId:string,actorId:string,activeOnly=false){
  const [rows,setRows]=useState<ExtraTask[]>([]),[error,setError]=useState(""),[loading,setLoading]=useState(!!client),alive=useRef(false),revision=useRef(0);
- async function reload(){if(!client||!alive.current)return;const generation=++revision.current;setLoading(true);setError("");try{const data=await fetchExtraTasks(client,studentId);if(alive.current&&revision.current===generation)setRows(data)}catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}finally{if(alive.current&&revision.current===generation)setLoading(false)}}
+ async function reload(){if(!client||!alive.current)return;const generation=++revision.current;setLoading(true);setError("");try{const data=await fetchExtraTasks(client,studentId,activeOnly);if(alive.current&&revision.current===generation)setRows(data)}catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}finally{if(alive.current&&revision.current===generation)setLoading(false)}}
  useEffect(()=>{alive.current=true;setRows([]);setError("");setLoading(!!client);void reload();
   const subscription=client?.auth.onAuthStateChange((_event,session)=>{if(session?.user.id!==actorId){alive.current=false;revision.current++}}).data.subscription;
   return()=>{alive.current=false;revision.current++;subscription?.unsubscribe()};
- },[client,studentId,actorId]);
+ },[client,studentId,actorId,activeOnly]);
  return {rows,setRows,error,setError,loading,alive,revision,reload};
 }
 function TaskTitle({task}:{task:LessonTask}){return <div className="next-task-copy"><h3>{task.lesson.title}</h3><p>{task.course.title} · {task.chapter.title}</p></div>}
-export function StudentNextTasks({client,studentId,courses,completed,lastLessonId,onOpen,showAutomatic=true,attempts=[],progressReady=true,progressError="",onRetryProgress,timezone="Australia/Sydney",sharedTasks,onHomeworkOpen}:Shared&{sharedTasks?:ReturnType<typeof useExtraTasks>;onHomeworkOpen?:(task:LessonTask,id:string)=>void;showAutomatic?:boolean;progressError?:string;onRetryProgress?:()=>void;onOpen:(task:LessonTask)=>void}){
+export function StudentNextTasks({client,studentId,courses,completed,lastLessonId,onOpen,showAutomatic=true,attempts=[],progressReady=true,progressError="",onRetryProgress,timezone="Australia/Sydney",sharedTasks,assignmentItems,onHomeworkOpen}:Shared&{assignmentItems?:ReturnType<typeof extraTaskItems>;sharedTasks?:ReturnType<typeof useExtraTasks>;onHomeworkOpen?:(task:LessonTask,id:string)=>void;showAutomatic?:boolean;progressError?:string;onRetryProgress?:()=>void;onOpen:(task:LessonTask)=>void}){
  const localTasks=useExtraTasks(sharedTasks?null:client,studentId,studentId);
- const {rows,error,loading,reload}=sharedTasks??localTasks,automatic=automaticNextTask(courses,completed,lastLessonId),all=extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,attempts),extras=all.filter(item=>!item.completed&&(!showAutomatic||!item.isAutomatic)),automaticAssigned=all.some(item=>item.isAutomatic),hasPractice=practiceTasks(courses).length>0;
+ const {rows,error,loading,reload}=sharedTasks??localTasks;
+ const automatic=showAutomatic?automaticNextTask(courses,completed,lastLessonId):undefined;
+ const all=assignmentItems??extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,answeredLessonQuestions(studentId,attempts));
+ const extras=all.filter(item=>!item.completed&&(!showAutomatic||!item.isAutomatic));
  if(!showAutomatic)return <AssignedTasksCard items={extras} loading={loading||(!progressReady&&!progressError)} timezone={timezone} error={error||progressError} onRetry={error||!onRetryProgress?()=>void reload():onRetryProgress} onOpen={onOpen} onHomeworkOpen={onHomeworkOpen}/>;
- return <section className="next-tasks">{showAutomatic&&<><h2>Your next task</h2>{automatic?<div className="next-task-primary"><div><span className="eyebrow">NEXT SUBCHAPTER{automaticAssigned?" · TUTOR ASSIGNED":""}</span><TaskTitle task={automatic}/><p className="muted">Work through the core questions, then complete the lesson. Your next task updates automatically.</p></div><Button onClick={()=>onOpen(automatic)}>Continue <ChevronRight size={17}/></Button></div>:<div className="empty">{hasPractice?"You’ve completed all available practice subchapters in your courses.":courses.length?"Practice tasks will appear when your tutor adds questions to a lesson.":"Choose your year level in Account to access your course and next task."}</div>}</>}
-  {extras.length>0&&<div className="next-task-extras"><h3>{showAutomatic?"Also assigned by your tutor":"Assigned by your tutor"} <span className="muted">({extras.length})</span></h3><p className="muted">Work on these alongside your next subchapter. Completed tasks clear automatically.</p>{extras.map(({row,task})=><div className="next-task-row" key={row.id}><TaskTitle task={task}/><Button variant="outline" onClick={()=>onOpen(task)}>Open <ChevronRight size={16}/></Button></div>)}</div>}
-  {loading&&<p className="muted" role="status">Checking tutor-added tasks…</p>}{error&&<div><p className="muted" role="status">Extra tutor tasks could not be loaded. {showAutomatic?"Your automatic next task is still available.":"You can still continue learning above."}</p><Button variant="outline" onClick={()=>void reload()}>Retry loading extra tasks</Button></div>}
+ const automaticAssigned=all.some(item=>item.isAutomatic),hasPractice=!automatic&&practiceTasks(courses).length>0;
+ return <section className="next-tasks"><h2>Your next task</h2>{automatic?<div className="next-task-primary"><div><span className="eyebrow">NEXT SUBCHAPTER{automaticAssigned?" · TUTOR ASSIGNED":""}</span><TaskTitle task={automatic}/><p className="muted">Work through the core questions, then complete the lesson. Your next task updates automatically.</p></div><Button onClick={()=>onOpen(automatic)}>Continue <ChevronRight size={17}/></Button></div>:<div className="empty">{hasPractice?"You’ve completed all available practice subchapters in your courses.":courses.length?"Practice tasks will appear when your tutor adds questions to a lesson.":"Choose your year level in Account to access your course and next task."}</div>}
+  {extras.length>0&&<div className="next-task-extras"><h3>Also assigned by your tutor <span className="muted">({extras.length})</span></h3><p className="muted">Work on these alongside your next subchapter. Completed tasks clear automatically.</p>{extras.map(({row,task})=><div className="next-task-row" key={row.id}><TaskTitle task={task}/><Button variant="outline" onClick={()=>onOpen(task)}>Open <ChevronRight size={16}/></Button></div>)}</div>}
+  {loading&&<p className="muted" role="status">Checking tutor-added tasks…</p>}{error&&<div><p className="muted" role="status">Extra tutor tasks could not be loaded. Your automatic next task is still available.</p><Button variant="outline" onClick={()=>void reload()}>Retry loading extra tasks</Button></div>}
  </section>;
 }
 
@@ -55,7 +59,7 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,onHomeworkOpen,ti
    {loading?<p className="dashboard-lesson-description" role="status">Loading assigned tasks…</p>
     :error?<div><p role="alert">Your assigned tasks could not be loaded.</p><Button variant="outline" onClick={onRetry}>Try again</Button></div>
     :items.length?<ul className="assigned-tasks-list">{items.map(({row,task,answeredCount,requiredCount})=><li key={row.id}>
-     <div className="dashboard-lesson-copy"><span className="dashboard-course-context">{task.course.title} · {task.chapter.title}</span><h3>{task.lesson.title}</h3><p className="dashboard-lesson-description">{requirementLabel(row.question_scope)}</p><p className="assignment-details">{taskDeadline(row.due_date,timezone)}{row.question_scope&&row.question_scope!=="lesson"&&<> · {answeredCount} of {requiredCount} answered</>}</p></div>
+     <div className="dashboard-lesson-copy"><span className="dashboard-course-context">{task.course.title} · {task.chapter.title}</span><h3>{task.lesson.title}</h3><p className="dashboard-lesson-description">{requirementLabel(row.question_scope)}</p><p className="assignment-details">{assignmentDeadline(row,timezone)}{row.question_scope&&row.question_scope!=="lesson"&&<> · {answeredCount} of {requiredCount} answered</>}</p></div>
      <Button className="dashboard-continue-button" onClick={()=>onHomeworkOpen?onHomeworkOpen(task,row.id):onOpen(task)}>Open task <ChevronRight size={17}/></Button>
     </li>)}</ul>
     :<div className="dashboard-lesson-copy"><h3>No tasks assigned yet</h3><p className="dashboard-lesson-description">Tasks will appear here when your tutor assigns them.</p></div>}
@@ -78,30 +82,26 @@ function groupHomework(items:ReturnType<typeof extraTaskItems>){
 
 type TutorTasksProps=Shared&{tutorId:string};
 
-export function TutorHomeworkSummary({client,studentId,tutorId,courses,completed,attempts,timezone}:TutorTasksProps){
- const {rows,loading,error}=useExtraTasks(client,studentId,tutorId);
- const active=extraTaskItems(rows,studentId,courses,completed,undefined,attempts).filter(item=>!item.completed);
- const overdue=active.filter(({row})=>taskDeadline(row.due_date,timezone).startsWith("Overdue")).length;
- return <small className="muted">{loading?"Loading homework…":error?"Homework status unavailable":
-  active.length?`${active.length} open · ${overdue} overdue`:"No open homework"}</small>;
-}
-
 export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,completed,attempts=[],timezone="Australia/Sydney"}:TutorTasksProps){
  const tasks=useExtraTasks(client,studentId,tutorId);
  const {rows,setRows,error,setError,loading,alive,revision,reload}=tasks,[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
- const tracked=extraTaskItems(rows,studentId,courses,completed,undefined,attempts,true);
+ const answered=useMemo(()=>answeredLessonQuestions(studentId,attempts),[studentId,attempts]);
+ const tracked=useMemo(()=>extraTaskItems(rows,studentId,courses,completed,undefined,answered,true),[rows,studentId,courses,completed,answered]);
  const active=tracked.filter(item=>!item.row.removed_at&&!item.completed);
  const history=tracked.filter(item=>item.row.removed_at||item.completed).reverse();
- const assigned=new Set(tracked.filter(item=>!item.row.removed_at).map(item=>item.task.lesson.id));
- const available=availableHomeworkTopics(courses,completed,assigned,studentId,attempts);
+ const available=useMemo(()=>{
+  const assigned=new Set(tracked.filter(item=>!item.row.removed_at).map(item=>item.task.lesson.id));
+  return availableHomeworkTopics(courses,completed,assigned,answered);
+ },[tracked,courses,completed,answered]);
  const shown=available.filter(task=>(!courseId||task.course.id===courseId)&&(!chapterId||task.chapter.id===chapterId));
  const chapters=courses.filter(course=>!courseId||course.id===courseId).flatMap(course=>course.modules.map(chapter=>({course,chapter})));
- const availableIds=new Set(available.map(task=>task.lesson.id)),selected=selectedIds.filter(id=>availableIds.has(id));
+ const availableById=useMemo(()=>new Map(available.map(task=>[task.lesson.id,task])),[available]);
+ const selected=selectedIds.filter(id=>availableById.has(id));
  const chapterGroups=chapters.map(({course,chapter})=>({course,chapter,tasks:shown.filter(task=>task.course.id===course.id&&task.chapter.id===chapter.id)})).filter(group=>group.tasks.length>0);
  function selectedScope(lessonId:string):QuestionScope{
   if(questionScopes[lessonId])return questionScopes[lessonId];
-  const lesson=practiceTasks(courses).find(task=>task.lesson.id===lessonId)?.lesson;
-  return lesson&&questionRequirement(lesson,"core",studentId,attempts).completed?"all":"core";
+  const lesson=availableById.get(lessonId)?.lesson;
+  return lesson&&questionRequirement(lesson,"core",answered).completed?"all":"core";
  }
  function changeSelection(ids:string[]){pending.current=null;setSelected(ids);setNotice("")}
  async function save(remainingLessonId?:string){
@@ -109,7 +109,7 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
   const targetIds=remainingLessonId?[remainingLessonId]:selected;
   const selection=(pending.current??targetIds.map((lesson_id,sort_order)=>({
    id:crypto.randomUUID(),lesson_id,sort_order,question_scope:remainingLessonId?"all" as const:selectedScope(lesson_id),due_date:dueDate||null
-  }))).filter(task=>availableIds.has(task.lesson_id));
+  }))).filter(task=>availableById.has(task.lesson_id));
   if(!selection.length)return;
   pending.current=selection;lock.current=true;setSaving(true);setError("");setNotice("");const generation=revision.current;
   try{const saved=await addExtraTasks(client,tutorId,studentId,selection);if(!alive.current||revision.current!==generation)return;setRows(v=>mergeExtraTasks(v,saved));pending.current=null;setSelected(ids=>ids.filter(id=>!selection.some(task=>task.lesson_id===id)));setNotice("Extra subchapters saved. They will appear on the student’s dashboard.")}
@@ -144,8 +144,8 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
     <summary><ChevronRight size={16} aria-hidden="true"/><span className="task-chapter-title"><strong>{chapter.title}</strong><small>{course.title}</small></span><span className="task-chapter-count">{tasks.filter(task=>selected.includes(task.lesson.id)).length} of {tasks.length} selected</span></summary>
     <div className="task-chapter-options">{tasks.map(task=>{
     const chosen=selected.includes(task.lesson.id);
-    const {answeredCount,requiredCount}=questionRequirement(task.lesson,"all",studentId,attempts);
-    const coreAnswered=questionRequirement(task.lesson,"core",studentId,attempts).completed;
+    const {answeredCount,requiredCount}=questionRequirement(task.lesson,"all",answered);
+    const coreAnswered=questionRequirement(task.lesson,"core",answered).completed;
     const scope=selectedScope(task.lesson.id);
     const scopeId=`task-scope-${studentId}-${task.lesson.id}`;
     return <div className="task-option-group" key={task.lesson.id}>
@@ -182,7 +182,7 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
    </details><h3>Active homework</h3>
     {active.length===0?<p className="muted">No open homework.</p>:groupHomework(tracked).filter(([,group])=>group.some(item=>!item.row.removed_at&&!item.completed)).map(([key,group])=>{
      const first=group[0];
-     const due=taskDeadline(first.row.due_date,timezone);
+     const due=assignmentDeadline(first.row,timezone);
      const title=[...new Set(group.map(({task})=>task.course.title))].join(" · ");
      const chapter=group.every(({task})=>task.chapter.id===first.task.chapter.id)?first.task.chapter.title:null;
      const done=group.filter(item=>item.row.removed_at?item.row.manually_cleared:item.completed).length;

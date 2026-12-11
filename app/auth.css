@@ -1,0 +1,23 @@
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#f7f9fc;color:#18243a;font-family:Arial,Helvetica,sans-serif}
+.auth{min-height:100dvh;padding:36px;background:#f3f7fc}
+.auth-card{background:#fff;max-width:425px;margin:9vh auto;padding:36px;border:1px solid #dfe6ee;border-radius:16px;box-shadow:0 15px 45px #14375b12}
+.auth-card .eyebrow{color:#516785;font-size:11px;font-weight:700;letter-spacing:.14em}
+.auth-card h1{font-size:29px;margin:10px 0}
+.auth-card p{color:#52647c;line-height:1.5}
+.auth-card label{display:block;font-weight:650;font-size:14px;margin:22px 0}
+.auth-card input,.auth-card select{display:block;width:100%;padding:11px;border:1px solid #cad6e4;border-radius:8px;margin-top:8px;font:400 16px Arial,Helvetica,sans-serif}
+.auth-card button{cursor:pointer;font-family:inherit}
+.auth-card button:disabled{opacity:.6;cursor:wait}
+.auth-card button:focus-visible,.auth-card input:focus-visible,.auth-card select:focus-visible{outline:3px solid #88acd8;outline-offset:2px}
+.auth-card .text-button{display:block;margin:20px auto 0;border:0;background:none;color:#174b93;text-decoration:underline}
+.auth-card button[data-slot=button],.auth-card .auth-action{display:block;min-height:42px;padding:8px 16px;border:1px solid #153b78;border-radius:8px;background:#153b78;color:#fff;font-weight:650}
+.auth-card .w-full,.auth-card .auth-action{width:100%}
+.auth-card button[data-variant=outline],.auth-card .auth-secondary{margin-top:8px;background:#fff;color:#153b78}
+.auth-card .notice{margin-top:18px}
+.auth-card .avatar-choice-field{margin:0;padding:8px;border:1px solid #cad6e4;border-radius:8px}
+.auth-card .avatar-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px}
+.auth-card .avatar-choices button{display:grid;justify-items:center;gap:4px;padding:6px;border:1px solid #cad6e4;border-radius:8px;background:#fff;color:#18243a}
+.auth-card .avatar-choices button[aria-pressed=true]{background:#eaf0f8;border-color:#153b78}
+.auth-card .avatar-choices svg{width:22px;height:22px}
+@media(max-width:500px){.auth{padding:24px 18px}.auth-card{padding:24px;margin:6vh auto}}

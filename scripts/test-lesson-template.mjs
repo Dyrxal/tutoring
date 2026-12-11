@@ -23,7 +23,7 @@ const {resolveLessonFlow,configuredHelpChoices}=load('app/lesson-template.ts');
 const {lesson1AId}=load('app/lesson1a-support.ts');
 const {pilot1AQuestions}=load('app/year9-1a-practice.ts');
 const {savePracticeAttempt}=load('app/save-practice-attempt.ts');
-const page=fs.readFileSync('app/page.tsx','utf8');
+const page=fs.readFileSync('app/Workspace.tsx','utf8');
 const {chapter1TemplateRollout,chapter1TemplateSections}=load('app/chapter1-template-rollout.ts');
 const {year9TemplateRollout,year9TemplateSections}=load('app/year9-template-rollout.ts');
 const {year10TemplateRollout,year10TemplateSections}=load('app/year10-template-rollout.ts');
@@ -253,10 +253,15 @@ test('late saves cannot restore another account’s answer state',async()=>{
 });
 
 test('import routines do not delete questions or rewrite attempts to deduplicate',()=>{
- assert(!page.includes('from("questions").delete()'));assert(!page.includes('from("practice_attempts").update('));assert(!page.includes('exact duplicates removed'));
- assert(!page.includes('void addPilotPractice('));
- const coreExpression=page.match(/const coreAnsweredCount=(.*);/)[1];const count=new Function('lesson','db','attemptRecords','userId','answers','shortAnswers','return '+coreExpression);
- const lesson={questions:questions.map(q=>({id:q.id}))},attempts=questions.slice(0,7).map(q=>({student_id:'student',question_id:q.id,is_correct:false}));attempts.push(attempts[0],{student_id:'other',question_id:'q8'},{student_id:'student',question_id:'q9'});assert.equal(count(lesson,true,attempts,'student',{},{}),7);attempts.push({student_id:'student',question_id:'q8'});assert.equal(count(lesson,true,attempts,'student',{},{}),8);assert(page.includes('coreAnsweredCount===coreQuestionCount'));
+ const content=fs.readFileSync('app/content-import.ts','utf8');
+ for(const source of [page,content]){
+  assert(!source.includes('from("questions").delete()'));
+  assert(!source.includes('from("practice_attempts").update('));
+ }
+ assert(page.includes('const ContentWorkspace=lazy'));
+ assert(!page.includes('from "./content-sources"'));
+ const coreExpression=page.match(/const coreAnsweredCount=(.*);/)[1];const count=new Function('lesson','db','lessonAnswers','answers','shortAnswers','return '+coreExpression);
+ const lesson={questions:questions.map(q=>({id:q.id}))},attempts=questions.slice(0,7).map(q=>({student_id:'student',question_id:q.id,is_correct:false}));attempts.push(attempts[0],{student_id:'other',question_id:'q8'},{student_id:'student',question_id:'q9'});const {answeredLessonQuestions}=load('app/next-tasks.ts');assert.equal(count(lesson,true,answeredLessonQuestions('student',attempts),{},{}),7);attempts.push({student_id:'student',question_id:'q8'});assert.equal(count(lesson,true,answeredLessonQuestions('student',attempts),{},{}),8);assert(page.includes('coreAnsweredCount===coreQuestionCount'));
 });
 
 test('student practice starts with one card and exposes core and suggested question buttons',()=>{
@@ -287,4 +292,41 @@ test('student practice offers Next question only when another question is availa
  assert.match(render(2),/<button[^>]*>Next question/);
  assert.doesNotMatch(render(1),/Next question/);
  assert.doesNotMatch(render(2,true),/Next question/);
+});
+
+test('the shared practice importer preserves existing seeds, equivalent prompts, starter slots and the lesson cap',()=>{
+ const {missingPractice}=load('app/content-import.ts');
+ const source={
+  code:'3A',limit:4,starterCount:2,
+  questions:[
+   {seed_id:'starter-a',prompt:'First starter'},
+   {seed_id:'starter-b',prompt:'Second starter'},
+   {seed_id:'saved-seed',prompt:'Original wording'},
+   {seed_id:'different-id',prompt:'Same prompt'},
+   {seed_id:'new-seed',prompt:'New question'},
+   {seed_id:'extra-seed',prompt:'Beyond the cap'},
+  ],
+ };
+ const existing=[{id:'saved-seed',prompt:'Tutor edited wording',position:6},{id:'saved-other',prompt:'Same prompt',position:9}];
+ const original=JSON.stringify(existing);
+ assert.deepEqual(Array.from(missingPractice(existing,{...source,limit:3}),question=>question.seed_id),['new-seed']);
+ assert.deepEqual(Array.from(missingPractice(existing,source),question=>question.seed_id),['new-seed','extra-seed']);
+ assert.equal(JSON.stringify(existing),original);
+});
+
+test('the older-course guard reads current enrolments, progress and attempts and fails closed on a read error',async()=>{
+ const {hasCourseActivity}=load('app/content-import.ts');
+ function clientFor(activity){
+  return {from(table){
+   const rows=table==='lessons'?[{id:'old-lesson'}]:table===activity?[{id:'existing'}]:[];
+   const result={data:rows,error:activity==='failed'&&table==='practice_attempts'?{message:'Read failed'}:null};
+   const query={select:()=>query,eq:()=>query,in:()=>query,order:()=>query,range:async()=>result,limit:async()=>result};
+   return query;
+  }};
+ }
+ for(const table of ['enrolments','lesson_progress','practice_attempts']){
+  assert.equal(await hasCourseActivity(clientFor(table),'old-course'),true);
+ }
+ assert.equal(await hasCourseActivity(clientFor(null),'old-course'),false);
+ await assert.rejects(hasCourseActivity(clientFor('failed'),'old-course'),/Read failed/);
 });

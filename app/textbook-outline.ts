@@ -1,10 +1,11 @@
 // Chapter and section labels follow the supplied Essential Mathematics Year 9
 // (third edition, 2020) contents. All practice and explanations below are original.
-export const textbookCourseTitle = "Year 9 maths - Vic maths";
+import {firstTextbookChapter} from "./courses";
+export {textbookCourseTitle} from "./courses";
 export const textbookCourseDescription = "Build your Year 9 maths skills through clear explanations, worked examples and practice. The chapters follow Essential Mathematics for the Australian Curriculum Year 9 as a learning guide.";
 
 const outline = [
-  ["Reviewing number and financial mathematics", "Integer operations|Decimals and significant figures|Rational numbers|Operations with fractions|Ratios, rates and best buys|Percentages and money|Percentage increase and decrease|Profits and discounts|Income and taxation|Simple interest|Compound interest"],
+  [firstTextbookChapter, "Integer operations|Decimals and significant figures|Rational numbers|Operations with fractions|Ratios, rates and best buys|Percentages and money|Percentage increase and decrease|Profits and discounts|Income and taxation|Simple interest|Compound interest"],
   ["Linear and simultaneous equations", "Algebraic expressions|Simplifying algebraic expressions|Expanding algebraic expressions|Solving linear equations|Equations with brackets and pronumerals on both sides|Solving word problems|Inequalities|Using formulas|Simultaneous equations using substitution|Simultaneous equations using elimination|Applications of simultaneous equations"],
   ["Pythagoras’ theorem and trigonometry", "Pythagoras’ theorem|Finding the length of the shorter sides|Applying Pythagoras’ theorem|Pythagoras in three dimensions|Trigonometric ratios|Finding side lengths|Solving for the denominator|Finding an angle|Applying trigonometry|Bearings"],
   ["Linear relations", "Introduction to linear relations|Graphing straight lines using intercepts|Lines with one intercept|Gradient|Gradient and direct proportion|Gradient–intercept form|Finding the equation of a line|Midpoint and length of a line segment|Perpendicular and parallel lines|Linear modelling|Graphical solutions to simultaneous equations"],

@@ -1,5 +1,5 @@
 import {lesson1AId} from "./lesson1a-support";
-import {hasPracticeHelp,type Activity,type Flow,type HelpLink} from "./lesson-template";
+import {practicePrompt,hasPracticeHelp,type Activity,type Flow,type HelpLink} from "./lesson-template";
 import {pilot1BQuestions} from "./year9-1b-practice";
 import {pilot1CQuestions} from "./year9-1c-practice";
 import {pilot1DQuestions} from "./year9-1d-practice";
@@ -33,7 +33,7 @@ export const chapter1TemplateSections:Section[]=[
  {code:"1K",questions:pilot1KQuestions,exampleLabel:"Compound interest",reminders:{2:"Count the compounding periods.",4:"Identify the balance at the start of this year.",7:"Distinguish the final balance from the interest earned.",8:"Work backwards through the growth multipliers."},commonMistakes:{prompt:"Compound-interest errors include using simple interest, counting the wrong number of periods, and reporting the balance when asked for interest.",solution:"Apply the growth multiplier to the current balance once for each compounding period. Use the number of periods as the exponent. The final balance includes the original principal; subtract the principal to find the interest earned. When reversing growth, divide by the multiplier for each period."}},
 ];
 
-export function practicePrompt(prompt:string){return prompt.replace(/^(?:CORE QUESTIONS|SUGGESTED PRACTICE|OPTIONAL PRACTICE)\s*\([^\n]*\)\s*\n?/i,"").trim()}
+export {practicePrompt} from "./lesson-template";
 
 function identifySection(lesson:Lesson,sections:Section[]):Section|undefined{
  const core=new Set(lesson.questions.slice(0,8).map(q=>practicePrompt(q.prompt)));

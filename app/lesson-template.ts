@@ -25,3 +25,5 @@ export function hasPracticeHelp(help?:PracticeHelp){return !!help?.title?.trim()
 export function configuredHelpChoices(config:LessonTemplateConfig,coreQuestionIds:string[],help:Record<string,PracticeHelp>,workedExampleAvailable:boolean){
  return config.help_links.map(link=>({label:link.label,target:link.target==="worked_example"?(workedExampleAvailable?"lesson-worked-example":undefined):link.question_id&&coreQuestionIds.includes(link.question_id)&&hasPracticeHelp(help[link.question_id])?`question-help-${link.question_id}`:undefined}));
 }
+
+export function practicePrompt(prompt:string){return prompt.replace(/^(?:CORE QUESTIONS|SUGGESTED PRACTICE|OPTIONAL PRACTICE)\s*\([^\n]*\)\s*\n?/i,"").trim()}

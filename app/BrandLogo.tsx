@@ -1,0 +1,1 @@
+export default function BrandLogo(){return <svg className="brand-mark" width="38" height="38" viewBox="0 0 48 48" role="img" aria-label="Notation Education"><path d="M7 42V16h8.5v4.4c3-3.9 7-5.8 12.2-5.8 9.3 0 14.8 6.1 14.8 15.7V42h-8.5V30.4c0-5.1-2.5-8-7.2-8-5.2 0-9.3 3.5-9.3 9V42Z" fill="#18243A"/><circle cx="42" cy="8" r="3.2" fill="#4C9A92"/></svg>}

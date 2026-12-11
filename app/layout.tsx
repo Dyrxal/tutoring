@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
-import "./globals.css";
-import "./graph-plot.css";
-import "./leaderboard.css";
-import "./shop.css";
+import "./auth.css";
 
 export const metadata: Metadata = {
   title: "Notation Education",

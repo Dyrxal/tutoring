@@ -1,0 +1,19 @@
+@import "./globals.css";
+@import "./graph-plot.css";
+@import "./leaderboard.css";
+@import "./shop.css";
+
+.homework-mobile-topics{display:none}
+@media(max-width:800px){
+ .homework-mobile-topics{display:grid;gap:4px;margin-top:10px}
+ .homework-mobile-topics select{max-width:100%;min-width:0}
+ .lesson-aside.homework-view-aside{display:none}
+ .homework-question-deck .question-deck-footer{position:sticky;bottom:0;z-index:2;background:var(--card);padding-block:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .homework-question-deck .question-deck-footer button{min-height:44px}
+}
+
+.tutor-homework-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.roster-assignment-summary{display:grid;gap:6px}
+.roster-assignment-summary>span,.roster-assignment-summary small{display:block}
+.roster-assignment-summary small{color:var(--muted-foreground)}
+.flagged-questions-disclosure>summary{cursor:pointer;font-weight:650}
