@@ -4,7 +4,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 import {StudentAvatar} from "./StudentAvatar";
 import {TutorHomeworkWorkspace} from "./NextTasks";
-import {assignmentDeadline,automaticNextTask,extraTaskItems,type ExtraTask} from "./next-tasks";
+import {answeredLessonQuestions,assignmentDeadline,automaticNextTask,extraTaskItems,type ExtraTask} from "./next-tasks";
 import {activeTutorTasks,focusedAttempts,groupRows,lessonProgress,questionIndex,type QuestionIndexRow} from "./workspace-data";
 import type {TaskCourse,TaskAttempt} from "./next-tasks";
 
@@ -50,8 +50,11 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
   if(!db||studentId)return;
   let active=true;
   void activeTutorTasks(db).then(async tasks=>{
-   const [index,progress]=await Promise.all([questionIndex(db,tasks.map(task=>task.lesson_id)),lessonProgress(db)]);
-   const attempts=await focusedAttempts(db,index.map(row=>row.id));
+   const lessonIds=tasks.map(row=>row.lesson_id);
+   const progressLessonIds=tasks.filter(row=>!row.question_scope||row.question_scope==="lesson").map(row=>row.lesson_id);
+   const [index,attempts,progress]=await Promise.all([
+    questionIndex(db,lessonIds),focusedAttempts(db,lessonIds),lessonProgress(db,undefined,progressLessonIds)
+   ]);
    if(active)setRoster({revision,data:{tasks,index,attempts,progress}});
   }).catch(error=>{if(active)setRoster({revision,error:error.message})});
   return()=>{active=false};
@@ -60,8 +63,9 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
  useEffect(()=>{
   if(!db||!studentId)return;
   let active=true;
-  void Promise.all([questionIndex(db,studentLessonIds),lessonProgress(db,studentId)]).then(async ([index,progress])=>{
-   const attempts=await focusedAttempts(db,index.map(row=>row.id),studentId);
+  void Promise.all([
+   questionIndex(db,studentLessonIds),focusedAttempts(db,studentLessonIds,studentId),lessonProgress(db,studentId)
+  ]).then(([index,attempts,progress])=>{
    if(active)setDetails({studentId,scope:studentScope,data:{index,attempts,progress}});
   }).catch(error=>{if(active)setDetails({studentId,scope:studentScope,error:error.message})});
   return()=>{active=false};
@@ -77,7 +81,7 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
   const rows=students.flatMap(row=>{
    const enrolled=enrolledCourses(indexedCourses,enrolments,row.id);
    const assigned=extraTaskItems(taskRows.get(row.id)??[],row.id,enrolled,
-    (progress.get(row.id)??[]).filter(item=>item.completed_at).map(item=>item.lesson_id),undefined,attempts.get(row.id)).filter(item=>!item.completed);
+    (progress.get(row.id)??[]).filter(item=>item.completed_at).map(item=>item.lesson_id),undefined,answeredLessonQuestions(row.id,attempts.get(row.id)??[])).filter(item=>!item.completed);
    const groups=groupRows(assigned,item=>JSON.stringify([item.row.assigned_at,item.row.assigned_by]));
    const matches={
     "All students":true,

@@ -74,7 +74,7 @@ test('SQL migration contains one authoritative transition, pilot/enrolment check
  const verification=fs.readFileSync('supabase/tests/mistake_review_policy.sql','utf8');assert(verification.includes('for step in 0..5'));assert(verification.includes('Saved same-day help must survive reopening'));assert(verification.includes('Written precision must be enforced'));assert(!/\b(insert|update|delete|create table)\b/i.test(verification));
 });
 test('integration partitions reviews across enrolled lessons without affecting completion or navigation',()=>{
- const page=fs.readFileSync('app/Workspace.tsx','utf8'),analytics=fs.readFileSync('app/TutorAnalytics.tsx','utf8'),hook=fs.readFileSync('app/use-mistake-reviews.ts','utf8');assert(page.includes('entries={reviewEntries}'));assert(!page.includes('lesson.id===reviewPilotLessonId'));assert(page.includes('reviewCourses.flatMap'));assert(page.includes('const lessonIds=visible.flatMap(lessons)'));assert(page.includes('selectedPracticeAttempts(client'));assert(page.includes('setReviewAttemptRecords(rows=>'));assert(analytics.includes('allAttempts.filter(isLessonAttempt)'));assert(hook.includes('session?.user.id!==actorId'));assert(hook.includes('generation.current!==request'));assert(!source.includes('lesson_progress'));assert(!source.includes('onComplete'));assert(!source.includes('from("practice_attempts")'));assert(source.includes('MathText'));assert(source.includes('ShortAnswerPractice'));assert(source.includes('QuestionHelp'));
+ const page=fs.readFileSync('app/Workspace.tsx','utf8'),analytics=fs.readFileSync('app/tutor-analytics.ts','utf8'),hook=fs.readFileSync('app/use-mistake-reviews.ts','utf8');assert(page.includes('entries={reviewEntries}'));assert(!page.includes('lesson.id===reviewPilotLessonId'));assert(page.includes('reviewCourses.flatMap'));assert(page.includes('const lessonIds=visible.flatMap(lessons)'));assert(page.includes('lessonPracticeAttempts(client'));assert(page.includes('setReviewAttemptRecords(rows=>'));assert(analytics.includes('attempts.filter(isLessonAttempt)'));assert(hook.includes('session?.user.id!==actorId'));assert(hook.includes('generation.current!==request'));assert(!source.includes('lesson_progress'));assert(!source.includes('onComplete'));assert(!source.includes('from("practice_attempts")'));assert(source.includes('MathText'));assert(source.includes('ShortAnswerPractice'));assert(source.includes('QuestionHelp'));
 });
 
 test('non-retryable HTTP conflict keeps the answer and offers refresh, including legacy backend conflicts',async()=>{
@@ -93,4 +93,36 @@ test('after conflict refresh the retained short answer uses the new revision and
 test('late review errors after account switch cannot display the previous account answer or error',async()=>{
  let reject;const h=harness(async()=>new Promise((_,r)=>reject=r));const pending=h.submit(null,'private response');h.context.alive.current=false;reject(new api.ReviewError({code:'PT409',message:'Old account conflict'}));await pending;
  assert.equal(h.state.result,null);assert.equal(h.state.error,'');assert.equal(h.state.confirmed.length,0);
+});
+
+test('analytics indexes assigned lesson attempts while keeping review attempts and other courses out of accuracy',()=>{
+ const {buildTutorAnalytics,summarizeTutorAnalytics}=load('app/tutor-analytics.ts');
+ const other={...question,id:'other-question'};
+ const inputs={
+  students:[{id:'s',role:'student',full_name:'Student',email:'s@example.test'},{id:'t',role:'tutor',full_name:'Tutor',email:'t@example.test'}],
+  courses:[
+   {id:'assigned',title:'Assigned',modules:[{id:'chapter',title:'Chapter',lessons:[{...lesson,due_date:'2026-10-11'}]}]},
+   {id:'other',title:'Other',modules:[{id:'other-chapter',title:'Other chapter',lessons:[{...lesson,id:'other-lesson',questions:[other]}]}]},
+  ],
+  enrolments:[{student_id:'s',course_id:'assigned'}],
+  progressRecords:[{student_id:'s',lesson_id:lesson.id,last_accessed_at:'2026-10-14T00:00:00Z'}],
+  attempts:[
+   attempt('first','lesson',false),attempt('retry',undefined,true),
+   attempt('review','scheduled_review',true),
+   attempt('unassigned','lesson',true,{question_id:other.id}),
+   attempt('different-student','lesson',true,{student_id:'other'}),
+  ],
+ };
+ const [row]=buildTutorAnalytics(inputs,Date.parse('2026-10-15T00:00:00Z'));
+ const [lessonRow]=row.lessonRows;
+ assert.equal(row.attemptCount,2);
+ assert.equal(row.accuracy,50);
+ assert.equal(row.status,'Needs attention');
+ assert.equal(lessonRow.completedQuestions,1);
+ assert.equal(lessonRow.lastActivity,'2026-10-14T00:00:00Z');
+ const summary=summarizeTutorAnalytics([row]);
+ assert.equal(summary.totalAttempts,2);
+ assert.equal(summary.averageLessonAccuracy,50);
+ assert.equal(summary.missed[0].question.id,question.id);
+ assert.equal(summary.missed[0].wrong,1);
 });

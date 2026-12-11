@@ -58,13 +58,13 @@ test('assigned question requirements count this student’s lesson answers and k
  const answer=(id,student='s',context='lesson')=>({student_id:student,question_id:id,attempt_context:context});
  const core=Array.from({length:8},(_,i)=>answer('a-q'+i));
  const partial=[...core,...Array.from({length:8},(_,i)=>answer('b-q'+i)),answer('b-q8','other'),answer('b-q9','s','mistake_review'),answer('b-q0')];
- let items=api.extraTaskItems(rows,'s',courses,['a','b'],undefined,partial);
+ let items=api.extraTaskItems(rows,'s',courses,['a','b'],undefined,api.answeredLessonQuestions('s',partial));
  const coreItem=items.find(item=>item.row.id==="core");assert.equal(coreItem.completed,true);assert.equal(coreItem.requiredCount,8);assert.equal(coreItem.answeredCount,8);
  const allItem=items.find(item=>item.row.id==="all");assert.equal(allItem.completed,false);assert.equal(allItem.requiredCount,21);assert.equal(allItem.answeredCount,8);
- items=api.extraTaskItems(rows,'s',courses,['a','b'],undefined,[...partial,...Array.from({length:21},(_,i)=>answer('b-q'+i))]);
+ items=api.extraTaskItems(rows,'s',courses,['a','b'],undefined,api.answeredLessonQuestions('s',[...partial,...Array.from({length:21},(_,i)=>answer('b-q'+i))]));
  assert.equal(items.find(item=>item.row.id==="all").completed,true);
  assert.equal(api.extraTaskItems([extra('legacy','a')],'s',courses,['a'])[0].completed,true);
- const small=lesson('tiny',0,3);assert.equal(api.questionRequirement(small,'core','s',[]).requiredCount,3);
+ const small=lesson('tiny',0,3);assert.equal(api.questionRequirement(small,'core',new Set()).requiredCount,3);
 });
 
 test('assignment dates display as calendar dates and become overdue after the due day',()=>{
@@ -91,9 +91,9 @@ test('next-class deadlines keep their label and require a confirmed save',async(
 
 test('homework choices exclude completed topics even when optional questions remain',()=>{
  const attempts=courses[0].modules[0].lessons[0].questions.map(q=>({student_id:'s',question_id:q.id}));
- const available=api.availableHomeworkTopics(courses,['a'],new Set(['b']),'s',attempts);
+ const available=api.availableHomeworkTopics(courses,['a'],new Set(['b']),api.answeredLessonQuestions('s',attempts));
  assert.deepEqual(Array.from(available,task=>task.lesson.id),['d','e']);
- assert.deepEqual(Array.from(api.availableHomeworkTopics(courses,[],new Set(),'other',attempts),task=>task.lesson.id),['a','b','c','d','e']);
+ assert.deepEqual(Array.from(api.availableHomeworkTopics(courses,[],new Set(),api.answeredLessonQuestions('other',attempts)),task=>task.lesson.id),['a','b','c','d','e']);
 });
 
 test('a catalogue count keeps unopened lessons discoverable without counting them as answered',()=>{

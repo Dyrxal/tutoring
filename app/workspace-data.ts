@@ -42,18 +42,25 @@ export async function idsInBatches<T>(ids:string[]|undefined,fetch:(ids?:string[
  return rows;
 }
 
-export function focusedAttempts(client:SupabaseClient,ids:string[],studentId?:string){
- return idsInBatches(ids,questionIds=>{
-  const query=client.from("practice_attempts").select("student_id,question_id,attempt_context").in("question_id",questionIds!);
+export function focusedAttempts(client:SupabaseClient,lessonIds:string[],studentId?:string){
+ return idsInBatches(lessonIds,ids=>{
+  const query=client.from("practice_attempts").select("student_id,question_id,attempt_context,questions!inner()").in("questions.lesson_id",ids!);
   return listRows<TaskAttempt>((from,to)=>(studentId?query.eq("student_id",studentId):query)
    .or("attempt_context.eq.lesson,attempt_context.is.null").order("id").range(from,to));
  });
 }
 
+const answerFields="id,student_id,question_id,attempt_context,attempted_at,selected_index,response_text,is_correct";
+export function lessonPracticeAttempts(client:SupabaseClient,lessonId:string,studentId:string){
+ const query=client.from("practice_attempts").select(`${answerFields},questions!inner()`)
+  .eq("student_id",studentId).eq("questions.lesson_id",lessonId);
+ return listRows<ReviewAttempt>((from,to)=>query.or("attempt_context.eq.lesson,attempt_context.is.null")
+  .order("attempted_at").order("id").range(from,to));
+}
+
 export function selectedPracticeAttempts(client:SupabaseClient,ids:string[],studentId:string){
  return idsInBatches(ids,questionIds=>{
-  const query=client.from("practice_attempts").select("id,student_id,question_id,attempt_context,attempted_at,selected_index,response_text,is_correct")
-   .eq("student_id",studentId).in("question_id",questionIds!);
+  const query=client.from("practice_attempts").select(answerFields).eq("student_id",studentId).in("question_id",questionIds!);
   return listRows<ReviewAttempt>((from,to)=>query.or("attempt_context.eq.lesson,attempt_context.is.null").order("attempted_at").order("id").range(from,to));
  });
 }
@@ -63,9 +70,13 @@ export function activeTutorTasks(client:SupabaseClient){
   .order("assigned_at").order("sort_order").order("id").range(from,to));
 }
 
-export function lessonProgress(client:SupabaseClient,studentId?:string){
- const query=client.from("lesson_progress").select("student_id,lesson_id,completed_at,last_accessed_at");
- return listRows<ProgressRow>((from,to)=>(studentId?query.eq("student_id",studentId):query).order("lesson_id").order("student_id").range(from,to));
+export function lessonProgress(client:SupabaseClient,studentId?:string,lessonIds?:string[]){
+ return idsInBatches(lessonIds,ids=>{
+  let query=client.from("lesson_progress").select("student_id,lesson_id,completed_at,last_accessed_at");
+  if(studentId)query=query.eq("student_id",studentId);
+  if(ids)query=query.in("lesson_id",ids);
+  return listRows<ProgressRow>((from,to)=>query.order("lesson_id").order("student_id").range(from,to));
+ });
 }
 
 export function questionsById(client:SupabaseClient,ids:string[]){

@@ -7,15 +7,15 @@ import {db} from "./backend-client";
 import {url,key} from "./backend-config";
 import BrandLogo from "./BrandLogo";
 import StudentAvatarChooser from "./StudentAvatarChooser";
-import {BookOpen,LayoutDashboard,BarChart3,Users,Layers3,UserRound,ChevronRight,ChevronDown,PanelLeftClose,PanelLeftOpen,Megaphone,ArrowLeft,Plus,Check,Play,FileText,Menu,Flag,Calculator,Trophy,ShoppingBag} from "lucide-react";
+import {BookOpen,LayoutDashboard,BarChart3,Users,Layers3,UserRound,ChevronRight,ChevronDown,PanelLeftClose,PanelLeftOpen,Megaphone,ArrowLeft,Plus,Check,FileText,Menu,Flag,Calculator,Trophy,ShoppingBag} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Progress} from "@/components/ui/progress";
 import {maskAccountEmail} from "./account-email";
 import {clearPracticeDraft,draftScope,practiceDraftKey,practiceResumeKey,resumePracticeQuestion} from "./practice-resume";
 import type {QuestionValues} from "./QuestionEditor";
-import {assignmentDeadline,automaticNextTask,extraTaskItems,requiredTaskQuestions,type TaskCourse,type LessonTask,type TaskAttempt} from "./next-tasks";
+import {answeredLessonQuestions,assignmentDeadline,automaticNextTask,extraTaskItems,requiredTaskQuestions,type TaskCourse,type LessonTask,type TaskAttempt} from "./next-tasks";
 import {practicePrompt,resolveLessonFlow,hasPracticeHelp} from "./lesson-template";
-import type * as ContentSources from "./content-sources";
+import {courseLessons as lessons,findTextbookCourse,type Course,type CourseModule as Module,type Lesson,type Question as Q} from "./courses";
 import {latestLessonAttempts,restoreAnswers} from "./restore-answers";
 import {savePracticeAttempt} from "./save-practice-attempt";
 import ReportProblemButton from "./ReportProblemButton";
@@ -24,12 +24,11 @@ import {StudentNextTasks,useExtraTasks} from "./NextTasks";
 import {lessonVideoEmbed as embed} from "./media-urls";
 import {type ReviewAttempt} from "./mistake-review";
 import {StudentAvatar} from "./StudentAvatar";
-import type {Flow,ImageEdit} from "./LessonFlow";
-import {textbookChapters,textbookCourseTitle,textbookCourseDescription,starterSections} from "./textbook-outline";
+import type {ImageEdit} from "./LessonFlow";
 import {lesson1AId} from "./lesson1a-support";
-import {focusedAttempts,groupRows,idsInBatches,lessonProgress,listRows,questionIndex,selectedPracticeAttempts,type QuestionIndexRow} from "./workspace-data";
+import {focusedAttempts,groupRows,idsInBatches,lessonProgress,listRows,questionIndex,lessonPracticeAttempts,type QuestionIndexRow} from "./workspace-data";
 import {fetchAllQuestions} from "./load-questions";
-import {isGraphChoice,isShortAnswer,matchesShortAnswer,multipleChoiceOptions,type QuestionOptions} from "./question-types";
+import {isGraphChoice,isShortAnswer,matchesShortAnswer,multipleChoiceOptions} from "./question-types";
 
 
 const LessonPracticeTemplate=lazy(()=>import("./LessonPracticeTemplate"));
@@ -48,6 +47,7 @@ const FormattedQuestionPrompt=lazy(()=>import("./QuestionFormatting").then(modul
 const QuestionEditor=lazy(()=>import("./QuestionEditor").then(module=>({default:module.default})));
 const PdfViewer=lazy(()=>import("./PdfViewer"));
 const NewCourseButton=lazy(()=>import("./NewCourseButton"));
+const ContentWorkspace=lazy(()=>import("./ContentWorkspace"));
 const AccountPasswordForm=lazy(()=>import("./AccountPasswordForm"));
 const Announcements=lazy(()=>import("./Announcements"));
 const TutorAnalytics=lazy(()=>import("./TutorAnalytics"));
@@ -61,10 +61,6 @@ const MistakeReview=lazy(()=>import("./MistakeReview"));
 const Chapter1RolloutStatus=lazy(()=>import("./Chapter1RolloutStatus"));
 const StudentsSection=lazy(()=>import("./StudentsSection").then(module=>({default:module.StudentsSection})));
 
-type Q={id:string;prompt:string;options:QuestionOptions;correct_index:number;explanation:string;image_path?:string|null;image_alt?:string};
-type Lesson={id:string;module_id:string;title:string;objective:string;notes:string;worked_example:string;video_url:string|null;lesson_flow?:Flow|null;notes_image_path?:string|null;notes_image_alt?:string;example_image_path?:string|null;example_image_alt?:string;resources:{title:string;url?:string;path?:string}[];position:number;questionCount?:number;questions:Q[]};
-type Module={id:string;course_id:string;title:string;position:number;lessons:Lesson[]};
-type Course={id:string;title:string;description:string;modules:Module[]};
 const tabularChoiceQuestionIds=new Set(["4c000004-0000-4000-8000-650000000011","4c000004-0000-4000-8000-690000000012","0de976c8-6122-4e9a-ab64-15f11682ec2f","4c000004-0000-4000-8000-650000000024"]);
 function tabularChoiceOption(q:Q,option:string){
  if(q.id==="0de976c8-6122-4e9a-ab64-15f11682ec2f"){
@@ -73,72 +69,22 @@ function tabularChoiceOption(q:Q,option:string){
  }
  return option;
 }
-function stableQuestionData(value:unknown):string{return Array.isArray(value)?`[${value.map(stableQuestionData).join(",")}]`:value&&typeof value==="object"?`{${Object.entries(value as Record<string,unknown>).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>`${JSON.stringify(key)}:${stableQuestionData(item)}`).join(",")}}`:JSON.stringify(value)??"undefined"}
-function isPreviousYear10Seed(q:Q,previousRows:typeof ContentSources.previousYear10SeedRows):boolean{const previous=previousRows[q.id];return !!previous&&q.prompt===previous.prompt&&stableQuestionData(q.options)===stableQuestionData(previous.options)&&q.correct_index===previous.correct_index&&q.explanation===previous.explanation}
 function courseYear(title:string):string|null{const match=title.match(/^year\s*(7|8|9|10|11|12)(?=\s|-|$)/i);return match?`Year ${match[1]}`:null}
 async function fetchAllAttempts(client:NonNullable<typeof db>,studentId?:string){const rows:any[]=[];for(let from=0;;from+=500){let query=client.from("practice_attempts").select("*");if(studentId)query=query.eq("student_id",studentId);const result=await query.order("attempted_at").order("id").range(from,from+499);if(result.error)return {data:null,error:result.error};rows.push(...(result.data||[]));if((result.data||[]).length<500)return {data:rows,error:null}}}
-const emptyContentSources={
- pilot1AQuestions: [],
- pilot1BQuestions: [],
- pilot1CQuestions: [],
- pilot1DQuestions: [],
- pilot1EQuestions: [],
- pilot1FQuestions: [],
- pilot1GQuestions: [],
- pilot1HQuestions: [],
- pilot1IQuestions: [],
- pilot1JQuestions: [],
- pilot1KQuestions: [],
- chapter10Practice: {},
- chapter4Practice: {},
- chapter5Practice: {},
- chapter3Practice: {},
- chapter2Practice: {},
- chapter2Fixups: [],
- chapter6Practice: {},
- chapter7Practice: {},
- chapter9Practice: {},
- year10Chapter1Practice: {},
- year10Chapter2Practice: {},
- year10Chapter3Practice: {},
- year10Chapter45Practice: {},
- year10Chapter67Practice: {},
- year10Chapter810Practice: {},
- previousYear10SeedRows: {},
- chapter8Practice: {}
-} as unknown as typeof ContentSources;
-const chapter9ImportLocks=new Set<string>();
-const chapter7ImportLocks=new Set<string>();
 const sample=(id:string,title:string,objective:string,notes:string,worked_example:string,questions:Q[],position:number):Lesson=>({id,module_id:"differentiation",title,objective,notes,worked_example,video_url:null,resources:[],position,questions});
 const demo:Course[]=[{id:"methods",title:"Mathematical Methods 3/4",description:"A clear path through key VCE Mathematical Methods concepts.",modules:[{id:"differentiation",course_id:"methods",title:"Differentiation",position:0,lessons:[
  sample("introduction","Introduction to Differentiation","Understand the derivative as the gradient of a curve at a point.","Differentiation describes how quickly a function changes. The derivative f′(x) gives the gradient of the tangent at x. Positive derivatives mean a function is increasing; negative derivatives mean it is decreasing.","If f(x) = x², then f′(x) = 2x. At x = 2, the tangent gradient is f′(2) = 4.",[{id:"q1",prompt:"What does f′(3) represent?",options:["Area under the curve","Gradient of the tangent at x = 3","Value of f(3)","The x-intercept"],correct_index:1,explanation:"The derivative at a point is the instantaneous gradient there."},{id:"q2",prompt:"If f′(x) < 0, the function is…",options:["Increasing","Constant","Decreasing","Undefined"],correct_index:2,explanation:"A negative gradient means the function decreases as x increases."}],0),
  sample("power","Power Rule","Differentiate polynomial terms using the power rule.","For f(x) = xⁿ, the derivative is f′(x) = nxⁿ⁻¹. Multiply by the exponent, then reduce the exponent by one. Constants differentiate to zero.","If f(x) = 3x⁴ − 2x² + 7, then f′(x) = 12x³ − 4x.",[{id:"q3",prompt:"What is the derivative of 5x³?",options:["5x²","15x²","15x³","3x²"],correct_index:1,explanation:"Multiply 5 by 3 and reduce the exponent to 2."},{id:"q4",prompt:"What is the derivative of the constant 8?",options:["8","1","0","8x"],correct_index:2,explanation:"A constant has no change with x."}],1),
  sample("chain","Chain Rule","Differentiate a function inside another function.","Differentiate the outside function, leaving the inside in place, then multiply by the derivative of the inside. If y = [g(x)]ⁿ, then y′ = n[g(x)]ⁿ⁻¹g′(x).","For y = (3x + 1)⁴, differentiate the outside to get 4(3x + 1)³, then multiply by the inside derivative 3. Thus y′ = 12(3x + 1)³.",[{id:"q5",prompt:"Differentiate (2x + 5)³.",options:["3(2x + 5)²","6(2x + 5)²","6(2x + 5)³","2(2x + 5)²"],correct_index:1,explanation:"The outside contributes 3(2x + 5)² and the inside contributes 2."},{id:"q6",prompt:"In y = (x² + 1)⁵, what is the inside function?",options:["x² + 1","5","(x² + 1)⁵","x"],correct_index:0,explanation:"The expression inside the fifth power is x² + 1."}],2)
 ]}]}];
-const lessons=(c:Course)=>c.modules.flatMap(m=>m.lessons);
 export type WorkspaceIdentity={session:Session|null;profile:any};
 export default function Workspace({session,profile,initialRole}:WorkspaceIdentity&{initialRole:"student"|"tutor"}){
  const pendingSubmissions=useRef(new Set<string>());
  const submissionIds=useRef(new Map<string,string>());
  const [answerSaving,setAnswerSaving]=useState<Record<string,boolean>>({});
  const [answerErrors,setAnswerErrors]=useState<Record<string,string>>({});
- const chapter3Started=useRef(new Set<string>());
- const chapter2Started=useRef(new Set<string>());
- const chapter6Started=useRef(new Set<string>());
- const chapter7Started=useRef(new Set<string>());
- const chapter8Started=useRef(new Set<string>());
- const chapter9Started=useRef(new Set<string>());
- const chapter10Started=useRef(new Set<string>());
- const year10Chapter1Started=useRef(new Set<string>());
- const year10Ch23Started=useRef(new Set<string>());
- const year10Ch45Started=useRef(new Set<string>());
- const year10Ch67Started=useRef(new Set<string>());
- const year10Ch810Started=useRef(new Set<string>());
- const year10Ch810BulkStarted=useRef(false);
  const courseOutlineAutoOpened=useRef(new Set<string>());
- const chapter4Started=useRef(new Set<string>());
- const chapter5Started=useRef(new Set<string>());
- const [role,setRole]=useState(initialRole),[page,setPage]=useState("Dashboard"),[courses,setCourses]=useState<Course[]>(db?[]:demo),[students,setStudents]=useState<any[]>([]),[enrolments,setEnrolments]=useState<any[]>([]),[records,setRecords]=useState<any[]>([]),[attemptRecords,setAttemptRecords]=useState<any[]>([]),[completed,setCompleted]=useState<string[]>([]),[last,setLast]=useState<string|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[shortAnswers,setShortAnswers]=useState<Record<string,{response:string;correct:boolean}>>({}),[courseId,setCourseId]=useState<string|null>(null),[lessonId,setLessonId]=useState<string|null>(null),[expanded,setExpanded]=useState<string|null>("differentiation"),[message,setMessage]=useState(""),[mobile,setMobile]=useState(false),[viewing,setViewing]=useState<{title:string;path:string}|null>(null),[editingLesson,setEditingLesson]=useState(false),[questionEditor,setQuestionEditor]=useState<string|null>(null),[importing,setImporting]=useState(""),[confirmOldCourseRemoval,setConfirmOldCourseRemoval]=useState(false),[studentTheme,setStudentTheme]=useState<"light"|"midnight">(process.env.NEXT_PUBLIC_LMS_TARGET==="preview"?"midnight":"light");
+ const [role,setRole]=useState(initialRole),[page,setPage]=useState("Dashboard"),[courses,setCourses]=useState<Course[]>(db?[]:demo),[students,setStudents]=useState<any[]>([]),[enrolments,setEnrolments]=useState<any[]>([]),[records,setRecords]=useState<any[]>([]),[attemptRecords,setAttemptRecords]=useState<any[]>([]),[completed,setCompleted]=useState<string[]>([]),[last,setLast]=useState<string|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[shortAnswers,setShortAnswers]=useState<Record<string,{response:string;correct:boolean}>>({}),[courseId,setCourseId]=useState<string|null>(null),[lessonId,setLessonId]=useState<string|null>(null),[expanded,setExpanded]=useState<string|null>("differentiation"),[message,setMessage]=useState(""),[mobile,setMobile]=useState(false),[viewing,setViewing]=useState<{title:string;path:string}|null>(null),[editingLesson,setEditingLesson]=useState(false),[questionEditor,setQuestionEditor]=useState<string|null>(null),[studentTheme,setStudentTheme]=useState<"light"|"midnight">(process.env.NEXT_PUBLIC_LMS_TARGET==="preview"?"midnight":"light");
  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
  const [reviewAttemptRecords,setReviewAttemptRecords]=useState<ReviewAttempt[]>([]);
  const [activityLoadError,setActivityLoadError]=useState("");
@@ -158,7 +104,11 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const [homeworkId,setHomeworkId]=useState<string>();
  const homeworkEnabled=!isTutor;
  const studentHomework=useExtraTasks(homeworkEnabled&&session?db:null,userId,userId,true);
- useEffect(()=>{if(page==="Dashboard")void studentHomework.reload()},[page]);
+ const previousPage=useRef(page);
+ useEffect(()=>{
+  if(page==="Dashboard"&&previousPage.current!=="Dashboard")void studentHomework.reload();
+  previousPage.current=page;
+ },[page]);
  const selection=openedLesson?.id===lessonId&&openedLesson.version===catalogueVersion&&openedLesson.revision===lessonRevision?openedLesson:undefined;
  const practiceQuestionsReady=!db||!!selection?.lesson;
  const practiceHistoryReady=practiceQuestionsReady;
@@ -171,12 +121,10 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const course=visible.find(c=>c.id===courseId),lesson=selection?.lesson??(course&&lessons(course).find(l=>l.id===lessonId)),module=course?.modules.find(m=>m.id===lesson?.module_id),ordered=course?lessons(course):[],index=ordered.findIndex(l=>l.id===lessonId);
  const sampleModuleGrid=process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&course?.id==="a1111111-1111-4111-8111-111111111111";
  useEffect(()=>{if(isTutor||page!=="Course"||!course||courseOutlineAutoOpened.current.has(course.id))return;courseOutlineAutoOpened.current.add(course.id);setExpanded(course.modules[0]?.id||null)},[isTutor,page,course?.id]);
- const [sources,setSources]=useState<typeof ContentSources>();
  const [rollout9,setRollout9]=useState<typeof import("./year9-template-rollout").year9TemplateRollout>();
  const [rollout10,setRollout10]=useState<typeof import("./year10-template-rollout").year10TemplateRollout>();
  const [sourceError,setSourceError]=useState("");
- const [sourceRevision,setSourceRevision]=useState(0);
- const needsRollout=page==="Lesson"||page==="Content"||page==="Tutor Analytics"||page==="Dashboard"&&reviewOpen;
+ const needsRollout=page==="Lesson"||page==="Tutor Analytics"||page==="Dashboard"&&reviewOpen;
  const layoutCandidates=page==="Lesson"&&course?[course]:courses;
  const needsYear9=needsRollout&&layoutCandidates.some(c=>c.modules.some(m=>m.lessons.some(l=>l.id===lesson1AId)));
  const needsYear10=needsRollout&&layoutCandidates.some(c=>c.modules.some(m=>m.title==="Chapter 1: Linear relations"||m.lessons.some(l=>l.title==="1A Review of algebra")));
@@ -184,12 +132,11 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   let active=true;
   const onError=()=>{if(active)setSourceError("Teaching resources could not be loaded.")};
   setSourceError("");
-  if(page==="Content"&&isTutor&&!sources)void import("./content-sources").then(module=>{if(active)setSources(module)},onError);
   if(needsYear9&&!rollout9)void import("./year9-template-rollout").then(module=>{if(active)setRollout9(()=>module.year9TemplateRollout)},onError);
   if(needsYear10&&!rollout10)void import("./year10-template-rollout").then(module=>{if(active)setRollout10(()=>module.year10TemplateRollout)},onError);
   return()=>{active=false};
- },[page,isTutor,needsYear9,needsYear10,sourceRevision]);
- const sectionKey=page==="Content"&&isTutor?"content":page==="Tutor Analytics"&&isTutor?"analytics":page==="Progress"&&!isTutor?"progress":page==="Dashboard"&&!isTutor&&reviewOpen?"review":page==="Leaderboard"&&process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&!isTutor?"leaderboard":null;
+ },[page,needsYear9,needsYear10]);
+ const sectionKey=page==="Tutor Analytics"&&isTutor?"analytics":page==="Progress"&&!isTutor?"progress":page==="Dashboard"&&!isTutor&&reviewOpen?"review":page==="Leaderboard"&&process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&!isTutor?"leaderboard":null;
  const sectionScope=sectionKey?JSON.stringify([sectionKey,catalogueVersion,sectionRevision]):"";
  const activeSection=sectionData?.scope===sectionScope?sectionData:undefined;
  const reviewCourses=activeSection?.courses??(db?[]:visible);
@@ -197,7 +144,6 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const year9Rollout=useMemo(()=>rollout9?.(rolloutCourses)??{courseId:undefined,flows:new Map(),reports:[]},[rolloutCourses,rollout9]);
  const year10Rollout=useMemo(()=>rollout10?.(rolloutCourses)??{courseId:undefined,flows:new Map(),reports:[],identificationIssue:undefined},[rolloutCourses,rollout10]);
  const flagCourseIds=new Set([year9Rollout.courseId,year10Rollout.courseId].filter(Boolean));
- const {pilot1AQuestions,pilot1BQuestions,pilot1CQuestions,pilot1DQuestions,pilot1EQuestions,pilot1FQuestions,pilot1GQuestions,pilot1HQuestions,pilot1IQuestions,pilot1JQuestions,pilot1KQuestions,chapter10Practice,chapter4Practice,chapter5Practice,chapter3Practice,chapter2Practice,chapter2Fixups,chapter6Practice,chapter7Practice,chapter9Practice,year10Chapter1Practice,year10Chapter2Practice,year10Chapter3Practice,year10Chapter45Practice,year10Chapter67Practice,year10Chapter810Practice,previousYear10SeedRows,chapter8Practice}=sources??emptyContentSources;
  const reviewEntries=useMemo(()=>reviewCourses.flatMap(course=>course.modules.flatMap(chapter=>chapter.lessons.filter(item=>item.questions.length>0).map(item=>({
   courseId:course.id,courseTitle:course.title,chapterId:chapter.id,chapterTitle:chapter.title,
   lesson:{...item,lesson_flow:resolveLessonFlow({...item,lesson_flow:year9Rollout.flows.get(item.id)||year10Rollout.flows.get(item.id)||item.lesson_flow})}
@@ -205,8 +151,9 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const lessonFlow=lesson?resolveLessonFlow({...lesson,lesson_flow:year9Rollout.flows.get(lesson.id)||year10Rollout.flows.get(lesson.id)||lesson.lesson_flow}):{};
  const lessonLayoutReady=!(needsYear9&&!rollout9||needsYear10&&!rollout10)||!!sourceError;
  const structuredPractice=lessonFlow.template?.version===1&&lessonFlow.template.enabled!==false;
- const recentDashboardTask=last?visible.flatMap(c=>c.modules.flatMap(chapter=>chapter.lessons.map(lesson=>({course:c,chapter,lesson})))).find(task=>task.lesson.id===last):undefined;
- const dashboardTask=recentDashboardTask||automaticNextTask(visible,completed,last)||null;
+ const recentDashboardTask=useMemo(()=>last?visible.flatMap(course=>course.modules.flatMap(chapter=>chapter.lessons.map(lesson=>({course,chapter,lesson}))))
+  .find(task=>task.lesson.id===last):undefined,[visible,last]);
+ const dashboardTask=useMemo(()=>recentDashboardTask??automaticNextTask(visible,completed,last),[recentDashboardTask,visible,completed,last]);
  const dashboardLessonIds=[...new Set([
   ...studentHomework.rows.filter(row=>!row.removed_at).map(row=>row.lesson_id),
   ...(dashboardTask?[dashboardTask.lesson.id]:[])
@@ -215,15 +162,20 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const currentDashboard=dashboardProgress?.scope===dashboardScope?dashboardProgress:undefined;
  const dashboardIndex=useMemo(()=>groupRows(currentDashboard?.index??[],row=>row.lesson_id),[currentDashboard]);
  const homeworkCourses=useMemo(()=>visible.map(course=>({...course,modules:course.modules.map(chapter=>({...chapter,lessons:chapter.lessons.map(item=>({...item,questions:dashboardIndex.get(item.id)??item.questions}))}))})),[visible,dashboardIndex]);
- const homeworkAttempts=[...(currentDashboard?.attempts??[]),...attemptRecords];
+ const lessonAnswers=useMemo(()=>answeredLessonQuestions(userId,attemptRecords),[userId,attemptRecords]);
+ const homeworkAnswers=useMemo(()=>{
+  const answered=answeredLessonQuestions(userId,currentDashboard?.attempts??[]);
+  for(const id of lessonAnswers)answered.add(id);
+  return answered;
+ },[userId,currentDashboard,lessonAnswers]);
  const dashboardProgressReady=!db||!!currentDashboard&&!currentDashboard.error;
- const assignedHomework=extraTaskItems(studentHomework.rows,userId,homeworkCourses,completed,undefined,homeworkAttempts);
+ const assignedHomework=useMemo(()=>extraTaskItems(studentHomework.rows,userId,homeworkCourses,completed,undefined,homeworkAnswers),[studentHomework.rows,userId,homeworkCourses,completed,homeworkAnswers]);
  const homework=lesson&&homeworkEnabled?assignedHomework.find(item=>item.row.id===homeworkId&&item.row.lesson_id===lesson.id):undefined;
  const homeworkGroup=homework?assignedHomework.filter(item=>item.row.assigned_at===homework.row.assigned_at&&item.row.assigned_by===homework.row.assigned_by):[];
  const firstActiveHomework=dashboardProgressReady?assignedHomework.find(item=>!item.completed):undefined;
  const nextHomework=homeworkGroup.find(item=>item.row.id!==homeworkId&&!item.completed);
- const practiceQuestions=lesson?(homework?lesson.questions.slice(0,requiredTaskQuestions(lesson,homework.row.question_scope??"lesson").length):lesson.questions):[];
- const firstHomeworkQuestion=homework?practiceQuestions.find(q=>!attemptRecords.some(a=>a.student_id===userId&&a.question_id===q.id&&(a.attempt_context??"lesson")==="lesson")):undefined;
+ const practiceQuestions=lesson?(homework?requiredTaskQuestions(lesson,homework.row.question_scope??"lesson"):lesson.questions):[];
+ const firstHomeworkQuestion=homework?practiceQuestions.find(q=>!lessonAnswers.has(q.id)):undefined;
  const coreQuestionCount=lesson?(structuredPractice?8:Math.min(8,lesson.questions.length)):0;
  const [resumeOnOpen,setResumeOnOpen]=useState(false);
  const resumeKey=db&&!isTutor&&lesson?practiceResumeKey(userId,lesson.id):undefined;
@@ -231,10 +183,10 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   const latest=!isTutor?latestLessonAttempts(attemptRecords,userId):new Map();
   return new Map<string,string>([...latest].map(([id,attempt])=>[id,attempt.id||attempt.attempted_at]));
  },[attemptRecords,userId,isTutor]);
- const coreAnsweredCount=lesson?lesson.questions.slice(0,8).filter(q=>db?attemptRecords.some(a=>a.student_id===userId&&a.question_id===q.id):answers[q.id]!==undefined||shortAnswers[q.id]!==undefined).length:0;
+ const coreAnsweredCount=lesson?lesson.questions.slice(0,8).filter(q=>db?lessonAnswers.has(q.id):answers[q.id]!==undefined||shortAnswers[q.id]!==undefined).length:0;
  const canCompleteCore=practiceQuestionsReady&&practiceHistoryReady&&coreQuestionCount>0&&coreAnsweredCount===coreQuestionCount;
  const practiceName=structuredPractice?"core":"standard";
- const firstUnansweredCore=lesson?.questions.slice(0,8).find(q=>db?!attemptRecords.some(a=>a.student_id===userId&&a.question_id===q.id):answers[q.id]===undefined&&shortAnswers[q.id]===undefined);
+ const firstUnansweredCore=lesson?.questions.slice(0,8).find(q=>db?!lessonAnswers.has(q.id):answers[q.id]===undefined&&shortAnswers[q.id]===undefined);
  const questionHelp=(q:Q)=>lessonFlow.practice_help?.[q.id];
  const pct=(c:Course)=>lessons(c).length?Math.round(100*lessons(c).filter(l=>completed.includes(l.id)).length/lessons(c).length):0;
  const currentProfile=students.find(s=>s.id===userId);
@@ -243,10 +195,8 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const sidebarProfileName=currentProfile?.full_name?.trim().replace(/(?:\s+[-–—]\s*student|\s+\(student\))$/i,"");
  const sidebarName=isTutor?(emailPrefix||"Preview account"):(sidebarProfileName||emailPrefix||"Student");
  const dashboardCoreQuestions=dashboardTask?dashboardIndex.get(dashboardTask.lesson.id)?.slice(0,8)??dashboardTask.lesson.questions.slice(0,8):[];
- const dashboardAnsweredCount=dashboardCoreQuestions.filter(q=>homeworkAttempts.some(a=>a.student_id===userId&&a.question_id===q.id)).length;
- // Tutors may rename the course. Identify it by its chapter and lesson structure,
- // then fall back to historical titles while setup is still in progress.
- const textbookCourse=(sectionKey==="content"&&activeSection?.courses?activeSection.courses:courses).find(c=>c.modules.some(m=>m.title===textbookChapters[0].title&&m.lessons.some(l=>l.title==="1A Integer operations")))||(sectionKey==="content"&&activeSection?.courses?activeSection.courses:courses).find(c=>c.title===textbookCourseTitle||c.title==="Year 9 Mathematics · Textbook sequence");
+ const dashboardAnsweredCount=dashboardCoreQuestions.filter(q=>homeworkAnswers.has(q.id)).length;
+ const textbookCourse=useMemo(()=>findTextbookCourse(courses),[courses]);
  const renderedTheme=isTutor?"light":studentTheme;
  const studentDashboardHome=!isTutor&&page==="Dashboard";
  const studentDashboardDarkPilot=studentDashboardHome&&studentTheme==="midnight";
@@ -257,61 +207,6 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const year9ChapterLessonOutlineDark=!isTutor&&studentTheme==="midnight"&&page==="Lesson"&&course?.id===textbookCourse?.id;
  const midnightStudentBrandPilot=!isTutor&&studentTheme==="midnight"&&(studentDashboardHome||year9CourseDarkPilot||year9LessonDarkPilot);
  const pilotShellClass=["shell",!isTutor&&sidebarCollapsed&&"student-sidebar-collapsed",studentDashboardHome&&"student-dashboard-home",studentDashboardDarkPilot&&"student-dashboard-dark-pilot",year9CourseDarkPilot&&"year9-course-dark-pilot",year9LessonDarkPilot&&"year9-1a-dark-pilot",year9ChapterLessonOutlineDark&&"year9-chapter-outline-dark"].filter(Boolean).join(" ");
- const year10Course=(sectionKey==="content"&&activeSection?.courses?activeSection.courses:courses).find(c=>c.modules.some(m=>m.title==="Chapter 1: Linear relations"&&m.lessons.some(l=>l.title==="1A Review of algebra")));
- const year10Chapter1Module=year10Course?.modules.find(m=>m.title==="Chapter 1: Linear relations");
- const year10Chapter1Targets=Object.keys(year10Chapter1Practice).map(code=>({code,lesson:year10Chapter1Module?.lessons.find(l=>l.title.startsWith(`${code} `))}));
- const year10Chapter1Signature=year10Chapter1Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const year10Chapter2Targets=Object.keys(year10Chapter2Practice).map(code=>({code,lesson:year10Course?.modules.find(m=>m.title==="Chapter 2: Geometry")?.lessons.find(l=>l.title.startsWith(`${code} `))}));
- const year10Chapter3Targets=Object.keys(year10Chapter3Practice).map(code=>({code,lesson:year10Course?.modules.find(m=>m.title==="Chapter 3: Indices and surds")?.lessons.find(l=>l.title.startsWith(`${code} `))}));
- const year10Ch23Targets=[...year10Chapter2Targets,...year10Chapter3Targets];
- const year10Ch23Signature=year10Ch23Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const year10Chapter45Targets=Object.keys(year10Chapter45Practice).map(code=>({code,lesson:year10Course?.modules.find(m=>m.title===(code.startsWith("4")?"Chapter 4: Trigonometry":"Chapter 5: Quadratic expressions and equations"))?.lessons.find(l=>l.title.startsWith(`${code} `))}));
- const year10Ch45Signature=year10Chapter45Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const year10Chapter67Targets=Object.keys(year10Chapter67Practice).map(code=>({code,lesson:year10Course?.modules.find(m=>m.title===(code.startsWith("6")?"Chapter 6: Measurement":"Chapter 7: Parabolas and other graphs"))?.lessons.find(l=>l.title.startsWith(`${code} `))}));
- const year10Ch67Signature=year10Chapter67Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const year10Chapter810Targets=Object.keys(year10Chapter810Practice).map(code=>({code,lesson:year10Course?.modules.find(m=>m.title===(code.startsWith("8")?"Chapter 8: Probability":code.startsWith("9")?"Chapter 9: Statistics":"Chapter 10: Logarithms and polynomials"))?.lessons.find(l=>l.title.startsWith(`${code} `))}));
- const year10Ch810Signature=year10Chapter810Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const pilot1ALesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1A Integer operations");
- const pilot1AReady=!!pilot1ALesson&&pilot1AQuestions.every(q=>pilot1ALesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1BLesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1B Decimals and significant figures");
- const pilot1BReady=!!pilot1BLesson&&pilot1BQuestions.every(q=>pilot1BLesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1CLesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1C Rational numbers");
- const pilot1CReady=!!pilot1CLesson&&pilot1CQuestions.every(q=>pilot1CLesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1DLesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1D Operations with fractions");
- const pilot1DReady=!!pilot1DLesson&&pilot1DQuestions.every(q=>pilot1DLesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1ELesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1E Ratios, rates and best buys");
- const pilot1EReady=!!pilot1ELesson&&pilot1EQuestions.every(q=>pilot1ELesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1FLesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1F Percentages and money");
- const pilot1FReady=!!pilot1FLesson&&pilot1FQuestions.every(q=>pilot1FLesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1GLesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1G Percentage increase and decrease");
- const pilot1GReady=!!pilot1GLesson&&pilot1GQuestions.every(q=>pilot1GLesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1HLesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1H Profits and discounts");
- const pilot1HReady=!!pilot1HLesson&&pilot1HQuestions.every(q=>pilot1HLesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1ILesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1I Income and taxation");
- const pilot1IReady=!!pilot1ILesson&&pilot1IQuestions.every(q=>pilot1ILesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1JLesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1J Simple interest");
- const pilot1JReady=!!pilot1JLesson&&pilot1JQuestions.every(q=>pilot1JLesson.questions.some(saved=>saved.prompt===q.prompt));
- const pilot1KLesson=textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title==="1K Compound interest");
- const pilot1KReady=!!pilot1KLesson&&pilot1KQuestions.every(q=>pilot1KLesson.questions.some(saved=>saved.prompt===q.prompt));
- const chapter10Targets=(Object.keys(chapter10Practice) as (keyof typeof chapter10Practice)[]).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter4Targets=(Object.keys(chapter4Practice) as (keyof typeof chapter4Practice)[]).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter4Signature=chapter4Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const chapter5Targets=(Object.keys(chapter5Practice) as (keyof typeof chapter5Practice)[]).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter5Signature=chapter5Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const chapter6Targets=(Object.keys(chapter6Practice) as (keyof typeof chapter6Practice)[]).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter6Signature=chapter6Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const chapter7Targets=(Object.keys(chapter7Practice) as (keyof typeof chapter7Practice)[]).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter7Signature=chapter7Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const chapter3Targets=Object.keys(chapter3Practice).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter3Signature=chapter3Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const chapter2Targets=Object.keys(chapter2Practice).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter2Signature=chapter2Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const chapter10Signature=chapter10Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const chapter8Targets=(Object.keys(chapter8Practice) as (keyof typeof chapter8Practice)[]).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter8Signature=chapter8Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const chapter9Targets=(Object.keys(chapter9Practice) as (keyof typeof chapter9Practice)[]).map(code=>({code,lesson:textbookCourse?.modules.flatMap(m=>m.lessons).find(l=>l.title.startsWith(`${code} `))}));
- const chapter9Signature=chapter9Targets.map(({code,lesson})=>`${code}:${lesson?.id||""}:${lesson?.questions.length??-1}`).join("|");
- const textbookReady=!!textbookCourse&&textbookCourse.modules.length===textbookChapters.length&&textbookChapters.every(chapter=>textbookCourse.modules.some(m=>m.title===chapter.title&&m.lessons.length>=chapter.sections.length+1));
  const openCourse=(id:string)=>{setHomeworkId(undefined);setCourseId(id);setLessonId(null);setPage("Course");setExpanded(courses.find(c=>c.id===id)?.modules[0]?.id||null)};
  function openFlaggedQuestion(flag:{course_id:string|null;lesson_id:string|null;question_id:string|null}){
   const c=courses.find(c=>c.id===flag.course_id),l=c&&lessons(c).find(l=>l.id===flag.lesson_id);
@@ -371,20 +266,21 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   let active=true;
   const client=db,scope=dashboardScope;
   // Only the current and assigned topics need a question-level readiness summary.
-  void questionIndex(client,dashboardLessonIds).then(async index=>{
-   const attempts=await focusedAttempts(client,index.map(row=>row.id),userId);
+  void Promise.all([questionIndex(client,dashboardLessonIds),focusedAttempts(client,dashboardLessonIds,userId)]).then(([index,attempts])=>{
    if(active)setDashboardProgress({scope,index,attempts});
   }).catch(error=>{if(active)setDashboardProgress({scope,index:[],attempts:[],error:error.message})});
   return()=>{active=false};
- },[dashboardScope,studentHomework.loading,isTutor,catalogueReady]);
+ },[dashboardScope,studentHomework.loading,studentHomework.error,isTutor,catalogueReady]);
  useEffect(()=>{
   if(!db||page!=="Lesson"||!lessonId)return;
   let active=true;
   const client=db,id=lessonId,version=catalogueVersion;
   setOpenedLesson(undefined);
-  void Promise.all([client.from("lessons").select("*").eq("id",id).single(),fetchAllQuestions(client,[id])]).then(async ([details,questions])=>{
+  void Promise.all([
+   client.from("lessons").select("*").eq("id",id).single(),fetchAllQuestions(client,[id]),
+   isTutor?Promise.resolve([]):lessonPracticeAttempts(client,id,userId)
+  ]).then(([details,questions,rows])=>{
    if(details.error||questions.error)throw Error((details.error||questions.error)?.message);
-   const rows=isTutor?[]:await selectedPracticeAttempts(client,(questions.data??[]).map(row=>row.id),userId);
    if(!active)return;
    const full:Lesson={...details.data,resources:details.data.resources??[],questions:questions.data??[],questionCount:questions.data?.length??0};
    if(!isTutor){
@@ -427,389 +323,9 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  function updateDemo(change:(cs:Course[])=>Course[]){setCourses(cs=>change(cs))}
  async function addCourse(values:{title:string;description:string}){if(!isTutor)throw new Error("Tutor permission is required.");if(preview)updateDemo(cs=>[...cs,{id:crypto.randomUUID(),...values,modules:[]}]);else{const {error}=await db!.from("courses").insert(values);if(error)throw new Error(error.message);await load()}}
  async function editCourse(c:Course){const title=prompt("Course title",c.title);if(!title)return;const description=prompt("Description",c.description);if(description===null)return;if(preview)updateDemo(cs=>cs.map(x=>x.id===c.id?{...x,title,description}:x));else await save("courses",{title,description},c.id)}
- async function renameYear9Course(){if(!db||!isTutor||!textbookCourse)return;const {error}=await db.from("courses").update({title:textbookCourseTitle,description:textbookCourseDescription}).eq("id",textbookCourse.id);if(error){setMessage(error.message);return}await load();setMessage("Year 9 course renamed. Your chapters and lessons are unchanged.")}
- async function removeOldYear9Course(){const old=courses.find(c=>c.title==="Year 9 maths");if(!db||!isTutor||!textbookCourse||!old)return;const lessonIds=new Set(lessons(old).map(l=>l.id));const studentIds=new Set(students.filter(s=>s.role==="student").map(s=>s.id));if(enrolments.some(e=>e.course_id===old.id&&studentIds.has(e.student_id))||records.some(r=>lessonIds.has(r.lesson_id)&&studentIds.has(r.student_id))){setMessage("The older course has student enrolments or progress. Review these before removing it.");return}const {error}=await db.from("courses").delete().eq("id",old.id);if(error){setMessage(error.message);return}setCourseId(null);setPage("Courses");await load();setMessage("Older Year 9 maths course removed.")}
  async function addModule(c:Course){const title=prompt("Module title")?.trim();if(!title)return;if(preview)updateDemo(cs=>cs.map(x=>x.id===c.id?{...x,modules:[...x.modules,{id:crypto.randomUUID(),course_id:x.id,title,position:x.modules.length,lessons:[]}]}:x));else await save("modules",{course_id:c.id,title,position:c.modules.length})}
  async function editModule(m:Module){const title=prompt("Module title",m.title)?.trim();if(!title)return;if(preview)updateDemo(cs=>cs.map(c=>({...c,modules:c.modules.map(x=>x.id===m.id?{...x,title}:x)})));else await save("modules",{title},m.id)}
  async function addLesson(m:Module){const title=prompt("Lesson title")?.trim();if(!title)return;const objective=prompt("Learning objective")||"";if(preview)updateDemo(cs=>cs.map(c=>({...c,modules:c.modules.map(x=>x.id===m.id?{...x,lessons:[...x.lessons,{id:crypto.randomUUID(),module_id:m.id,title,objective,notes:"",worked_example:"",video_url:null,resources:[],position:x.lessons.length,questions:[]}]}:x)})));else await save("lessons",{module_id:m.id,title,objective,position:m.lessons.length})}
- async function createTextbookCourse(){
-  if(!db||!isTutor||importing)return;
-  setMessage("");setImporting("Preparing textbook course…");
-  try{
-   const existing=await db.from("courses").select("id").in("title",[textbookCourseTitle,"Year 9 Mathematics · Textbook sequence"]).limit(1).maybeSingle();
-   if(existing.error)throw existing.error;
-   let courseId=existing.data?.id;
-   if(!courseId){const created=await db.from("courses").insert({title:textbookCourseTitle,description:textbookCourseDescription}).select("id").single();if(created.error||!created.data)throw created.error||new Error("Could not create the course.");courseId=created.data.id}
-   for(const [chapterIndex,chapter] of textbookChapters.entries()){
-    setImporting(`Setting up chapter ${chapterIndex+1} of ${textbookChapters.length}…`);
-    const currentModule=await db.from("modules").select("id").eq("course_id",courseId).eq("title",chapter.title).limit(1).maybeSingle();
-    if(currentModule.error)throw currentModule.error;
-    let moduleId=currentModule.data?.id;
-    if(!moduleId){const created=await db.from("modules").insert({course_id:courseId,title:chapter.title,position:chapterIndex}).select("id").single();if(created.error||!created.data)throw created.error||new Error(`Could not add ${chapter.title}.`);moduleId=created.data.id}
-    const currentLessons=await db.from("lessons").select("id,title").eq("module_id",moduleId);
-    if(currentLessons.error)throw currentLessons.error;
-    const known=new Map((currentLessons.data||[]).map(l=>[l.title,l.id]));
-    const wanted=[{title:`Chapter ${chapterIndex+1} overview`,objective:`See how the ideas in Chapter ${chapterIndex+1} fit together before starting the sections.`,position:0},...chapter.sections.map((section,i)=>({title:section.title,objective:`Learn and practise ${section.name.toLowerCase()}.`,position:i+1}))];
-    const missing=wanted.filter(l=>!known.has(l.title)).map(l=>{const code=l.title.split(" ")[0];const sample=starterSections[code];return {module_id:moduleId,...l,notes:sample?.notes||"",worked_example:sample?.worked_example||""}});
-    if(missing.length){const inserted=await db.from("lessons").insert(missing).select("id,title");if(inserted.error)throw inserted.error;for(const l of inserted.data||[])known.set(l.title,l.id)}
-    for(const section of chapter.sections){const code=section.title.split(" ")[0],sample=starterSections[code],lessonId=known.get(section.title);if(!sample||!lessonId)continue;
-     const currentQuestions=await db.from("questions").select("id").eq("lesson_id",lessonId).limit(1);
-     if(currentQuestions.error)throw currentQuestions.error;
-     if(!currentQuestions.data?.length){const added=await db.from("questions").insert(sample.questions.map((q,i)=>({lesson_id:lessonId,...q,position:i})));if(added.error)throw added.error}
-    }
-   }
-   await load();setMessage("Year 9 course ready. Open it from Content to add chapter and section videos.");
-  }catch(error){setMessage(`Could not finish the textbook course: ${error instanceof Error?error.message:"Please try again."} Use the same button to resume without replacing content.`);await load()}
-  finally{setImporting("")}
- }
- async function addPilotPractice(code:"1A"|"1B"|"1C"|"1D"|"1E"|"1F"|"1G"|"1H"|"1I"|"1J"|"1K"){
-  const target=code==="1A"?pilot1ALesson:code==="1B"?pilot1BLesson:code==="1C"?pilot1CLesson:code==="1D"?pilot1DLesson:code==="1E"?pilot1ELesson:code==="1F"?pilot1FLesson:code==="1G"?pilot1GLesson:code==="1H"?pilot1HLesson:code==="1I"?pilot1ILesson:code==="1J"?pilot1JLesson:pilot1KLesson;
-  const questions=code==="1A"?pilot1AQuestions:code==="1B"?pilot1BQuestions:code==="1C"?pilot1CQuestions:code==="1D"?pilot1DQuestions:code==="1E"?pilot1EQuestions:code==="1F"?pilot1FQuestions:code==="1G"?pilot1GQuestions:code==="1H"?pilot1HQuestions:code==="1I"?pilot1IQuestions:code==="1J"?pilot1JQuestions:pilot1KQuestions;
-  if(!db||!isTutor||!target||importing)return;
-  setMessage("");setImporting(`Adding original ${code} questions…`);
-  try{
-   const current=await db.from("questions").select("prompt,position").eq("lesson_id",target.id);
-   if(current.error)throw current.error;
-   const known=new Set((current.data||[]).map(q=>q.prompt));
-   const missing=questions.filter(q=>!known.has(q.prompt));
-   if(missing.length){
-    const start=Math.max(-1,...(current.data||[]).map(q=>q.position))+1;
-    const added=await db.from("questions").insert(missing.map((q,i)=>({...q,lesson_id:target.id,position:start+i})));
-    if(added.error)throw added.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} original questions added. Open ${code} to review and edit them.`);
-  }catch(error){setMessage(`Could not add all ${code} questions: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addChapter10Practice(code:keyof typeof chapter10Practice){
-  const target=chapter10Targets.find(item=>item.code===code)?.lesson;
-  if(!db||!isTutor||!target||importing)return;
-  setMessage("");setImporting(`Adding original ${code} questions…`);
-  try{
-   const current=await db.from("questions").select("prompt,position").eq("lesson_id",target.id);
-   if(current.error)throw current.error;
-   const known=new Set((current.data||[]).map(q=>q.prompt));
-   const missing=chapter10Practice[code].filter(q=>!known.has(q.prompt)).slice(0,Math.max(0,chapter10Practice[code].length-(current.data||[]).length));
-   if(missing.length){
-    const start=Math.max(-1,...(current.data||[]).map(q=>q.position))+1;
-    const added=await db.from("questions").insert(missing.map((q,i)=>({...q,lesson_id:target.id,position:start+i})));
-    if(added.error)throw added.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addYear10Chapter1Practice(code:keyof typeof year10Chapter1Practice){
-  const target=year10Chapter1Targets.find(item=>item.code===code)?.lesson;
-  if(!db||!isTutor||!target||importing)return;
-  setMessage("");setImporting(`Adding original ${code} practice…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,options,correct_index,explanation,position").eq("lesson_id",target.id).order("position");
-   if(current.error)throw current.error;
-   const saved=current.data||[],knownIds=new Set(saved.map(q=>q.id)),knownPrompts=new Set(saved.map(q=>q.prompt));
-   const missing=year10Chapter1Practice[code].filter(q=>!knownIds.has(q.seed_id)&&!knownPrompts.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   let safelyUpdated=0;
-   for(const row of saved){
-    const previous=previousYear10SeedRows[row.id],next=year10Chapter1Practice[code].find(q=>q.seed_id===row.id);
-    if(!previous||!next)continue;
-    if(row.prompt!==previous.prompt||stableQuestionData(row.options)!==stableQuestionData(previous.options)||row.correct_index!==previous.correct_index||row.explanation!==previous.explanation)continue;
-    const updated=await db.from("questions").update({prompt:next.prompt,options:next.options,correct_index:next.correct_index,explanation:next.explanation}).eq("id",row.id).eq("lesson_id",target.id).select("id");
-    if(updated.error)throw updated.error;
-    safelyUpdated+=updated.data?.length||0;
-   }
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const inserted=await db.from("questions").insert(missing.map((q,i)=>({id:q.seed_id,lesson_id:target.id,prompt:q.prompt,options:q.options,correct_index:q.correct_index,explanation:q.explanation,position:start+i})));
-    if(inserted.error)throw inserted.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added; ${safelyUpdated} untouched starter questions updated. Tutor edits and progress were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please try again."}`);await load()}
-  finally{setImporting("")}
- }
- async function addYear10Ch23Practice(code:string){
-  const target=year10Chapter2Targets.find(item=>item.code===code)?.lesson||year10Chapter3Targets.find(item=>item.code===code)?.lesson;
-  const bank=year10Chapter2Practice[code]||year10Chapter3Practice[code];
-  if(!db||!isTutor||!target||!bank||importing)return;
-  setMessage("");setImporting(`Adding original ${code} practice…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id).order("position");
-   if(current.error)throw current.error;
-   const saved=current.data||[],knownIds=new Set(saved.map(q=>q.id)),knownPrompts=new Set(saved.map(q=>q.prompt));
-   const cap=code==="4A"?bank.length:21;
-   const missing=bank.filter(q=>!knownIds.has(q.seed_id)&&!knownPrompts.has(q.prompt)).slice(0,Math.max(0,cap-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const inserted=await db.from("questions").insert(missing.map((q,i)=>{const {seed_id,...values}=q;return {...values,id:seed_id,lesson_id:target.id,position:start+i}}));
-    if(inserted.error)throw inserted.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing content, tutor edits and progress were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addYear10Ch45Practice(code:string){
-  const target=year10Chapter45Targets.find(item=>item.code===code)?.lesson;
-  const bank=year10Chapter45Practice[code];
-  if(!db||!isTutor||!target||!bank||importing)return;
-  setMessage("");setImporting(`Adding original ${code} practice…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id).order("position");
-   if(current.error)throw current.error;
-   const saved=current.data||[],knownIds=new Set(saved.map(q=>q.id)),knownPrompts=new Set(saved.map(q=>q.prompt));
-   const missing=bank.filter(q=>!knownIds.has(q.seed_id)&&!knownPrompts.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const inserted=await db.from("questions").insert(missing.map((q,i)=>{const {seed_id,...values}=q;return {...values,id:seed_id,lesson_id:target.id,position:start+i}}));
-    if(inserted.error)throw inserted.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing content, tutor edits and progress were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addYear10Ch67Practice(code:string){
-  const target=year10Chapter67Targets.find(item=>item.code===code)?.lesson;
-  const bank=year10Chapter67Practice[code];
-  if(!db||!isTutor||!target||!bank||importing)return;
-  setMessage("");setImporting(`Adding original ${code} practice…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id).order("position");
-   if(current.error)throw current.error;
-   const saved=current.data||[],knownIds=new Set(saved.map(q=>q.id)),knownPrompts=new Set(saved.map(q=>q.prompt));
-   const missing=bank.filter(q=>!knownIds.has(q.seed_id)&&!knownPrompts.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const inserted=await db.from("questions").insert(missing.map((q,i)=>{const {seed_id,...values}=q;return {...values,id:seed_id,lesson_id:target.id,position:start+i}}));
-    if(inserted.error)throw inserted.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing content, tutor edits and progress were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addYear10Ch810Practice(code:string){
-  const target=year10Chapter810Targets.find(item=>item.code===code)?.lesson;
-  const bank=year10Chapter810Practice[code];
-  if(!db||!isTutor||!target||!bank||importing)return;
-  setMessage("");setImporting(`Adding original ${code} practice…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id).order("position");
-   if(current.error)throw current.error;
-   const saved=current.data||[],knownIds=new Set(saved.map(q=>q.id)),knownPrompts=new Set(saved.map(q=>q.prompt));
-   const missing=bank.filter(q=>!knownIds.has(q.seed_id)&&!knownPrompts.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const inserted=await db.from("questions").insert(missing.map((q,i)=>{const {seed_id,...values}=q;return {...values,id:seed_id,lesson_id:target.id,position:start+i}}));
-    if(inserted.error)throw inserted.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing lesson content and progress were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addAllYear10Ch810Practice(){
-  if(!db||!isTutor||importing)return;
-  const targets=year10Chapter810Targets.filter((item):item is typeof item&{lesson:Lesson}=>!!item.lesson);
-  if(targets.length!==25)return;
-  setMessage("");setImporting("Adding Year 10 Chapters 8–10 practice…");
-  try{
-   const lessonIds=targets.map(({lesson})=>lesson.id);
-   const current=await db.from("questions").select("id,lesson_id,prompt,position").in("lesson_id",lessonIds).order("position");
-   if(current.error)throw current.error;
-   const byLesson=new Map<string,typeof current.data>();
-   for(const row of current.data||[]){const rows=byLesson.get(row.lesson_id)||[];rows.push(row);byLesson.set(row.lesson_id,rows)}
-   let added=0;
-   for(const {code,lesson} of targets){
-    const bank=year10Chapter810Practice[code],saved=byLesson.get(lesson.id)||[];
-    const knownIds=new Set(saved.map(q=>q.id)),knownPrompts=new Set(saved.map(q=>q.prompt));
-    const missing=bank.filter(q=>!knownIds.has(q.seed_id)&&!knownPrompts.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-    if(!missing.length)continue;
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const inserted=await db.from("questions").insert(missing.map((q,i)=>{const {seed_id,...values}=q;return {...values,id:seed_id,lesson_id:lesson.id,position:start+i}}));
-    if(inserted.error)throw inserted.error;
-    added+=missing.length;
-   }
-   await load();setMessage(`Year 10 Chapters 8–10 ready: ${added} questions added across 25 sections. Existing content, tutor edits and progress were kept.`);
-  }catch(error){setMessage(`Could not finish Year 10 Chapters 8–10: ${String((error as {message?:unknown})?.message??error)}`);await load()}
-  finally{setImporting("")}
- }
- async function addChapter8Practice(code:keyof typeof chapter8Practice){
-  const target=chapter8Targets.find(item=>item.code===code)?.lesson;
-  if(!db||!isTutor||!target||importing)return;
-  setMessage("");setImporting(`Adding original ${code} questions…`);
-  try{
-   const current=await db.from("questions").select("prompt,position").eq("lesson_id",target.id);
-   if(current.error)throw current.error;
-   const known=new Set((current.data||[]).map(q=>q.prompt));
-   const missing=chapter8Practice[code].filter(q=>!known.has(q.prompt)).slice(0,Math.max(0,chapter8Practice[code].length-(current.data||[]).length));
-   if(missing.length){
-    const start=Math.max(-1,...(current.data||[]).map(q=>q.position))+1;
-    const added=await db.from("questions").insert(missing.map((q,i)=>({...q,lesson_id:target.id,position:start+i})));
-    if(added.error)throw added.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addChapter7Practice(code:keyof typeof chapter7Practice){
-  const target=chapter7Targets.find(item=>item.code===code)?.lesson;
-  if(!db||!isTutor||!target||importing||chapter7ImportLocks.has(target.id))return;
-  chapter7ImportLocks.add(target.id);
-  setMessage("");setImporting(`Adding original ${code} questions…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id).order("position");
-   if(current.error)throw current.error;
-   const saved=current.data||[];
-   // Imported duplicates remain untouched: deleting a question can cascade-delete attempts.
-   const known=new Set(saved.map(q=>q.prompt));
-   const missing=chapter7Practice[code].filter(q=>!known.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const added=await db.from("questions").insert(missing.map((q,i)=>({...q,lesson_id:target.id,position:start+i})));
-    if(added.error)throw added.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing questions, attempts and tutor work were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{chapter7ImportLocks.delete(target.id);setImporting("")}
- }
- async function addChapter4Practice(code:keyof typeof chapter4Practice){
-  const target=chapter4Targets.find(item=>item.code===code)?.lesson;
-  const bank=chapter4Practice[code];
-  if(!db||!isTutor||!target||!bank||importing)return;
-  setMessage("");setImporting(`Adding original ${code} questions…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id);
-   if(current.error)throw current.error;
-   const saved=current.data||[],knownIds=new Set(saved.map(q=>q.id)),knownPrompts=new Set(saved.map(q=>q.prompt));
-   // Prompt matching preserves 4D's two existing starters and every tutor edit.
-   const missing=bank.filter(q=>!knownIds.has(q.seed_id)&&!knownPrompts.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const inserted=await db.from("questions").insert(missing.map((q,i)=>({id:q.seed_id,lesson_id:target.id,prompt:q.prompt,options:q.options,correct_index:q.correct_index,explanation:q.explanation,position:start+i})));
-    if(inserted.error)throw inserted.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing content, tutor changes and progress were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addChapter5Practice(code:keyof typeof chapter5Practice){
-  const target=chapter5Targets.find(item=>item.code===code)?.lesson;
-  const bank=chapter5Practice[code];
-  if(!db||!isTutor||!target||!bank||importing)return;
-  setMessage("");setImporting(`Adding original ${code} questions…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id);
-   if(current.error)throw current.error;
-   const saved=current.data||[],knownIds=new Set(saved.map(q=>q.id)),knownPrompts=new Set(saved.map(q=>q.prompt));
-   // Prompt matching preserves the two 5C starters and any tutor-edited row.
-   const missing=bank.filter(q=>!knownIds.has(q.seed_id)&&!knownPrompts.has(q.prompt)).slice(0,Math.max(0,bank.length-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const inserted=await db.from("questions").insert(missing.map((q,i)=>({id:q.seed_id,lesson_id:target.id,prompt:q.prompt,options:q.options,correct_index:q.correct_index,explanation:q.explanation,position:start+i})));
-    if(inserted.error)throw inserted.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing content, tutor changes and progress were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addChapter3Practice(code:string){
-  const target=chapter3Targets.find(item=>item.code===code)?.lesson;
-  if(!db||!isTutor||!target||importing)return;
-  setMessage("");setImporting(`Adding ${code} practice…`);
-  const warnings:string[]=[];
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id);
-   if(current.error)throw current.error;
-   const saved=current.data||[],ids=new Set(saved.map(q=>q.id)),prompts=new Set(saved.map(q=>q.prompt));
-   // The two legacy 3A starters retain their IDs, positions, answers and tutor edits.
-   const bank=code==="3A"&&saved.length>=2?chapter3Practice[code].slice(2):chapter3Practice[code];
-   const missing=bank.filter(q=>!ids.has(q.seed_id)&&!prompts.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const added=await db.from("questions").insert(missing.map(({seed_id,diagram,...values},i)=>({...values,id:seed_id,lesson_id:target.id,position:start+i})));
-    if(added.error)throw added.error;
-    for(const q of missing){if(!q.diagram)continue;
-     const response=await fetch(q.diagram.asset);
-     if(!response.ok){warnings.push("A diagram could not be opened.");continue}
-     const path=`${q.seed_id}/chapter3-v1.png`;
-     const uploaded=await db.storage.from("question-images").upload(path,await response.blob(),{contentType:"image/png",upsert:false});
-     if(uploaded.error){warnings.push(uploaded.error.message);continue}
-     const linked=await db.from("questions").update({image_path:path,image_alt:q.diagram.alt}).eq("id",q.seed_id).eq("prompt",q.prompt).is("image_path",null);
-     if(linked.error)warnings.push(linked.error.message);
-    }
-   }
-   await load();setMessage(`${code}: ${missing.length} questions added. Existing content and progress kept.${warnings.length?" Diagram upload needs attention: "+warnings.join("; "):""}`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addChapter2Practice(code:string){
-  const target=chapter2Targets.find(item=>item.code===code)?.lesson;
-  const bank=chapter2Practice[code];
-  if(!db||!isTutor||!target||!bank||importing)return;
-  setMessage("");setImporting(`Adding ${code} practice…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,options,correct_index,explanation,position").eq("lesson_id",target.id);
-   if(current.error)throw current.error;
-   const saved=current.data||[];
-   // Repair only importer-authored rows that still match their complete old
-   // values. IDs and positions stay fixed, so attempts/progress remain linked;
-   // rows a tutor has edited are deliberately left alone.
-   const repaired=new Set<string>();
-   for(const fix of chapter2Fixups.filter(item=>item.code===code)){
-    const row=saved.find(q=>q.position===fix.index&&q.prompt===fix.before.prompt&&JSON.stringify(q.options)===JSON.stringify(fix.before.options)&&q.correct_index===fix.before.correct_index&&q.explanation===fix.before.explanation);
-    if(!row)continue;
-    const {error}=await db.from("questions").update(fix.after).eq("id",row.id);
-    if(error)throw error;
-    repaired.add(fix.after.prompt);
-   }
-   const known=new Set(saved.map(q=>q.prompt));
-   for(const prompt of repaired)known.add(prompt);
-   const planned=code==="2D"&&saved.length>=2?bank.slice(2):bank;
-   const missing=planned.filter(q=>!known.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const added=await db.from("questions").insert(missing.map((q,i)=>({...q,lesson_id:target.id,position:start+i})));
-    if(added.error)throw added.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added, ${repaired.size} display fixes applied. Existing starters, tutor changes and progress were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
- async function addChapter9Practice(code:keyof typeof chapter9Practice){
-  const target=chapter9Targets.find(item=>item.code===code)?.lesson;
-  if(!db||!isTutor||!target||importing||chapter9ImportLocks.has(target.id))return;
-  chapter9ImportLocks.add(target.id);
-  setMessage("");setImporting(`Adding original ${code} questions…`);
-  try{
-   const current=await db.from("questions").select("id,prompt,position").eq("lesson_id",target.id).order("position");
-   if(current.error)throw current.error;
-   const saved=current.data||[];
-   // Imported duplicates remain untouched: deleting a question can cascade-delete attempts.
-   const known=new Set(saved.map(q=>q.prompt));
-   const missing=chapter9Practice[code].filter(q=>!known.has(q.prompt)).slice(0,Math.max(0,21-saved.length));
-   if(missing.length){
-    const start=Math.max(-1,...saved.map(q=>q.position))+1;
-    const added=await db.from("questions").insert(missing.map((q,i)=>({...q,lesson_id:target.id,position:start+i})));
-    if(added.error)throw added.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing questions, attempts and tutor work were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{chapter9ImportLocks.delete(target.id);setImporting("")}
- }
- async function addChapter6Practice(code:keyof typeof chapter6Practice){
-  const target=chapter6Targets.find(item=>item.code===code)?.lesson;
-  if(!db||!isTutor||!target||importing)return;
-  setMessage("");setImporting(`Adding original ${code} questions…`);
-  try{
-   const current=await db.from("questions").select("prompt,position").eq("lesson_id",target.id);
-   if(current.error)throw current.error;
-   const known=new Set((current.data||[]).map(q=>q.prompt));
-   const missing=chapter6Practice[code].filter(q=>!known.has(q.prompt)).slice(0,Math.max(0,21-(current.data||[]).length));
-   if(missing.length){
-    const start=Math.max(-1,...(current.data||[]).map(q=>q.position))+1;
-    const added=await db.from("questions").insert(missing.map((q,i)=>({...q,lesson_id:target.id,position:start+i})));
-    if(added.error)throw added.error;
-   }
-   await load();setMessage(`${code} practice ready: ${missing.length} questions added. Existing questions and tutor edits were kept.`);
-  }catch(error){setMessage(`Could not finish ${code}: ${error instanceof Error?error.message:"Please retry."}`);await load()}
-  finally{setImporting("")}
- }
  async function saveQuestion(l:Lesson,old:Q|null,values:QuestionValues,file:File|null,alt:string,remove:boolean){
   if(preview){if(file){setMessage("Image uploads require Supabase.");return false}const q={...values,id:old?.id||crypto.randomUUID()};updateDemo(cs=>cs.map(c=>({...c,modules:c.modules.map(m=>({...m,lessons:m.lessons.map(x=>x.id===l.id?{...x,questions:old?x.questions.map(item=>item.id===old.id?{...item,...values,image_path:remove?null:item.image_path,image_alt:remove?"":alt}:item):[...x.questions,q]}:x)}))})));setQuestionEditor(null);return true}
   let id=old?.id;
@@ -874,7 +390,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   <p className="dashboard-lesson-description">{assignmentDeadline(firstActiveHomework.row,currentProfile?.review_timezone)} · {Math.max(0,firstActiveHomework.requiredCount-firstActiveHomework.answeredCount)} questions remaining</p>
  </div>
  <Button className="dashboard-continue-button" onClick={()=>openHomework(firstActiveHomework.task,firstActiveHomework.row.id)}>Continue homework <ChevronRight size={17}/></Button>
- </article>:dashboardTask?<div className="student-dashboard-lesson-card" data-proximity-glow=""><div className="dashboard-lesson-copy"><span className="dashboard-course-context">{dashboardTask.course.title} · {dashboardTask.chapter.title}</span><h3>{dashboardTask.lesson.title}</h3><p className="dashboard-lesson-description">{recentDashboardTask?"Core practice · Continue where you left off":"Core practice · Your next lesson is ready"}</p>{!practiceQuestionsReady?questionLoadStatus:dashboardCoreQuestions.length>0?<div className="dashboard-core-progress">{activityLoadError?<p role="status">Saved question progress is unavailable right now.</p>:!dashboardProgressReady?<p role="status">Loading saved question progress…</p>:<><div><span>Core questions answered</span><strong>{dashboardAnsweredCount} of {dashboardCoreQuestions.length}</strong></div><Progress value={Math.round(dashboardAnsweredCount/dashboardCoreQuestions.length*100)}/></>}</div>:<p className="dashboard-lesson-description">Practice questions will appear here when they are added.</p>}</div><Button className="dashboard-continue-button" onClick={()=>void openLesson(dashboardTask.course,dashboardTask.lesson,undefined,true)}>Continue lesson <ChevronRight size={17}/></Button></div>:<div className="student-dashboard-empty" data-proximity-glow="">{!practiceQuestionsReady?questionLoadStatus:<><strong>No lesson to continue yet</strong><p>{visible.length?"Your enrolled courses do not have an available practice lesson yet.":"Your enrolled courses will appear here once your tutor assigns them."}</p></>}</div>}</section><StudentNextTasks key={userId} client={db} sharedTasks={homeworkEnabled?studentHomework:undefined} onHomeworkOpen={homeworkEnabled?openHomework:undefined} studentId={userId} courses={homeworkCourses} completed={completed} lastLessonId={last} attempts={homeworkAttempts} progressReady={dashboardProgressReady} progressError={currentDashboard?.error} onRetryProgress={()=>setDashboardRevision(value=>value+1)} timezone={currentProfile?.review_timezone||"Australia/Sydney"} showAutomatic={false} onOpen={task=>{void openLesson(task.course as Course,task.lesson as Lesson)}}/><section className="student-dashboard-courses" aria-labelledby="my-courses-heading"><div className="dashboard-section-heading"><div><h2 id="my-courses-heading">My courses</h2><p>Your enrolled courses and overall progress.</p></div></div>{visible.length>0?<div className="student-dashboard-course-grid">{visible.map(c=><article className="student-dashboard-course-card" data-proximity-glow="" key={c.id}><div className="dashboard-course-card-top"><div><h3>{c.title}</h3><p>{c.description||"Your lessons are organised by chapter."}</p></div><span className="dashboard-course-icon" aria-hidden="true"><BookOpen size={20}/></span></div><div className="dashboard-course-progress"><div><span>Course progress</span><strong>{pct(c)}%</strong></div><Progress value={pct(c)}/></div><button className="dashboard-course-open" onClick={()=>openCourse(c.id)}>Open course <ChevronRight size={16}/></button></article>)}</div>:<div className="student-dashboard-empty" data-proximity-glow=""><strong>No courses assigned</strong><p>Courses assigned by your tutor will appear here.</p></div>}</section><section className="student-dashboard-review-empty" data-proximity-glow="">
+ </article>:dashboardTask?<div className="student-dashboard-lesson-card" data-proximity-glow=""><div className="dashboard-lesson-copy"><span className="dashboard-course-context">{dashboardTask.course.title} · {dashboardTask.chapter.title}</span><h3>{dashboardTask.lesson.title}</h3><p className="dashboard-lesson-description">{recentDashboardTask?"Core practice · Continue where you left off":"Core practice · Your next lesson is ready"}</p>{!practiceQuestionsReady?questionLoadStatus:dashboardCoreQuestions.length>0?<div className="dashboard-core-progress">{activityLoadError?<p role="status">Saved question progress is unavailable right now.</p>:!dashboardProgressReady?<p role="status">Loading saved question progress…</p>:<><div><span>Core questions answered</span><strong>{dashboardAnsweredCount} of {dashboardCoreQuestions.length}</strong></div><Progress value={Math.round(dashboardAnsweredCount/dashboardCoreQuestions.length*100)}/></>}</div>:<p className="dashboard-lesson-description">Practice questions will appear here when they are added.</p>}</div><Button className="dashboard-continue-button" onClick={()=>void openLesson(dashboardTask.course,dashboardTask.lesson,undefined,true)}>Continue lesson <ChevronRight size={17}/></Button></div>:<div className="student-dashboard-empty" data-proximity-glow="">{!practiceQuestionsReady?questionLoadStatus:<><strong>No lesson to continue yet</strong><p>{visible.length?"Your enrolled courses do not have an available practice lesson yet.":"Your enrolled courses will appear here once your tutor assigns them."}</p></>}</div>}</section><StudentNextTasks key={userId} client={db} sharedTasks={studentHomework} assignmentItems={assignedHomework} onHomeworkOpen={homeworkEnabled?openHomework:undefined} studentId={userId} courses={homeworkCourses} completed={completed} lastLessonId={last} progressReady={dashboardProgressReady} progressError={currentDashboard?.error} onRetryProgress={()=>setDashboardRevision(value=>value+1)} timezone={currentProfile?.review_timezone||"Australia/Sydney"} showAutomatic={false} onOpen={task=>{void openLesson(task.course as Course,task.lesson as Lesson)}}/><section className="student-dashboard-courses" aria-labelledby="my-courses-heading"><div className="dashboard-section-heading"><div><h2 id="my-courses-heading">My courses</h2><p>Your enrolled courses and overall progress.</p></div></div>{visible.length>0?<div className="student-dashboard-course-grid">{visible.map(c=><article className="student-dashboard-course-card" data-proximity-glow="" key={c.id}><div className="dashboard-course-card-top"><div><h3>{c.title}</h3><p>{c.description||"Your lessons are organised by chapter."}</p></div><span className="dashboard-course-icon" aria-hidden="true"><BookOpen size={20}/></span></div><div className="dashboard-course-progress"><div><span>Course progress</span><strong>{pct(c)}%</strong></div><Progress value={pct(c)}/></div><button className="dashboard-course-open" onClick={()=>openCourse(c.id)}>Open course <ChevronRight size={16}/></button></article>)}</div>:<div className="student-dashboard-empty" data-proximity-glow=""><strong>No courses assigned</strong><p>Courses assigned by your tutor will appear here.</p></div>}</section><section className="student-dashboard-review-empty" data-proximity-glow="">
  <strong>Practise my mistakes</strong>
  {!reviewOpen?<Button variant="outline" onClick={()=>setReviewOpen(true)}>Open mistake review</Button>:
  db&&(!activeSection||activeSection.error)?<p role="status">{activeSection?.error||"Loading mistake reviews…"}{activeSection?.error&&<Button variant="outline" onClick={()=>setSectionRevision(value=>value+1)}>Try again</Button>}</p>:
@@ -946,7 +462,9 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  {page==="Reported Problems"&&isTutor&&db&&<ReportedProblems key={userId} client={db} onOpen={report=>{const targetCourse=courses.find(c=>c.id===report.course_id);const targetLesson=targetCourse&&lessons(targetCourse).find(l=>l.id===report.lesson_id);if(!targetCourse||!targetLesson){setMessage("The reported content is no longer available. The ticket history is preserved.");return}void openLesson(targetCourse,targetLesson);setTargetQuestion(report.question_id)}}/>}
  {page==="Tutor Analytics"&&isTutor&&(db&&(!activeSection||activeSection.error)?<p role="status">{activeSection?.error||"Loading analytics…"}{activeSection?.error&&<Button onClick={()=>setSectionRevision(value=>value+1)}>Try again</Button>}</p>:<TutorAnalytics students={students} courses={activeSection?.courses??courses} enrolments={enrolments} progressRecords={activeSection?.progress??records} attempts={activeSection?.attempts??[]} client={db} tutorId={userId} onOpenQuestion={openFlaggedQuestion}/>)}
  {page==="Students"&&isTutor&&(catalogueStatus||<><Heading eyebrow="PEOPLE" title="Students" description="Manage course enrolments and assigned homework."/><StudentsSection key={userId} students={students.filter(student=>student.role==="student")} courses={courses} enrolments={enrolments} db={db} userId={userId} enrol={enrol}/></>)}
- {page==="Content"&&(isTutor&&(!sources||db&&(!activeSection||activeSection.error))?<div><p role="status">{sourceError||activeSection?.error||"Loading content tools…"}</p>{(sourceError||activeSection?.error)&&<Button onClick={()=>{setSourceRevision(value=>value+1);setSectionRevision(value=>value+1)}}>Try again</Button>}</div>:<><Heading eyebrow="COURSE CONTENT" title="Content" description="Open a course to edit lessons and questions."/><div className="textbook-setup"><div><span className="eyebrow">YEAR 9 MATHEMATICS</span><h2>Year 9 maths pathway</h2><p>Build maths skills across 10 chapters and 98 sections. Each chapter has an overview lesson; add videos and further practice as you teach.</p>{importing&&<p role="status" className="import-status">{importing}</p>}</div>{textbookReady&&textbookCourse?<Button variant="outline" onClick={()=>openCourse(textbookCourse.id)}>Open Year 9 course</Button>:<Button disabled={!!importing||preview} onClick={createTextbookCourse}>{importing?"Setting up…":textbookCourse?"Finish course setup":"Create Year 9 course"}</Button>}</div>{textbookCourse&&textbookCourse.title==="Year 9 Mathematics · Textbook sequence"&&<div className="course-maintenance"><p>Update the chapter-based course title and description to focus on Year 9 maths skills.</p><Button variant="outline" onClick={renameYear9Course}>Rename to {textbookCourseTitle}</Button></div>}{textbookCourse&&courses.some(c=>c.title==="Year 9 maths")&&<div className="course-maintenance"><p>The older “Year 9 maths” course is separate from the chapter-based course. Removing it will permanently remove its 10 modules and 37 lessons.</p><Button variant="outline" onClick={()=>setConfirmOldCourseRemoval(true)}>Remove older course</Button></div>}{pilot1ALesson&&!pilot1AReady&&<div className="course-maintenance"><p>Try the 1A pilot: eight core questions followed by optional varied practice. These original questions will be saved to the lesson for you to review and edit.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1A")}>Add 1A practice</Button></div>}{pilot1BLesson&&!pilot1BReady&&<div className="course-maintenance"><p>1B Decimals and significant figures: eight core questions, then 13 optional questions testing varied rounding, accuracy and estimation skills. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1B")}>Add 1B practice</Button></div>}{pilot1CLesson&&!pilot1CReady&&<div className="course-maintenance"><p>1C Rational numbers: eight core questions, then 13 optional questions covering number types, fractions, decimals and comparisons. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1C")}>Add 1C practice</Button></div>}{pilot1DLesson&&!pilot1DReady&&<div className="course-maintenance"><p>1D Operations with fractions: eight core questions, then 13 optional questions covering fraction arithmetic, mixed numbers and problem solving. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1D")}>Add 1D practice</Button></div>}{pilot1ELesson&&!pilot1EReady&&<div className="course-maintenance"><p>1E Ratios, rates and best buys: eight core questions, then 13 optional questions covering ratios, rates, value comparisons and reasoning. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1E")}>Add 1E practice</Button></div>}{pilot1FLesson&&!pilot1FReady&&<div className="course-maintenance"><p>1F Percentages and money: eight core questions, then 13 optional questions covering conversions, percentages, original amounts and reasoning. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1F")}>Add 1F practice</Button></div>}{pilot1GLesson&&!pilot1GReady&&<div className="course-maintenance"><p>1G Percentage increase and decrease: eight core questions, then 13 optional questions covering multipliers, changes, error, original values and repeated changes. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1G")}>Add 1G practice</Button></div>}{pilot1HLesson&&!pilot1HReady&&<div className="course-maintenance"><p>1H Profits and discounts: eight core questions, then 13 optional questions covering profit, loss, mark-ups, discounts and multi-step reasoning. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1H")}>Add 1H practice</Button></div>}{pilot1ILesson&&!pilot1IReady&&<div className="course-maintenance"><p>1I Income and taxation: eight core questions, then 13 optional questions covering wages, salaries, overtime, commission, net income and illustrative tax systems. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1I")}>Add 1I practice</Button></div>}{pilot1JLesson&&!pilot1JReady&&<div className="course-maintenance"><p>1J Simple interest: eight core questions, then 13 optional questions covering principal, rate, time, total balance and comparisons. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1J")}>Add 1J practice</Button></div>}{pilot1KLesson&&!pilot1KReady&&<div className="course-maintenance"><p>1K Compound interest: eight core questions, then 13 optional questions covering repeated growth, reverse calculations, depreciation and comparisons. Add them to review and edit in the lesson.</p><Button variant="outline" disabled={!!importing} onClick={()=>addPilotPractice("1K")}>Add 1K practice</Button></div>}{chapter5Targets.filter(({code,lesson})=>lesson&&lesson.questions.length<chapter5Practice[code].length).map(({code})=><div className="course-maintenance" key={code}><p>{code} Measurement practice: eight core questions followed by 13 optional questions. Existing questions, tutor edits and progress are preserved.</p><Button variant="outline" disabled={!!importing} onClick={()=>addChapter5Practice(code)}>Add {code} practice</Button></div>)}{chapter4Targets.filter(({code,lesson})=>lesson&&lesson.questions.length<(code==="4A"?chapter4Practice[code].length:21)).map(({code})=><div className="course-maintenance" key={code}><p>{code==="4A"?"4A Introduction to linear relations: three graph questions replace the final three optional questions, keeping the 8 core + 13 optional format. Existing attempts and progress are preserved.":`${code} Linear relations practice: eight core questions followed by 13 optional questions. Existing questions, tutor edits and progress are preserved.`}</p><Button variant="outline" disabled={!!importing} onClick={()=>addChapter4Practice(code)}>Add {code} practice</Button></div>)}{chapter3Targets.filter(({lesson})=>lesson&&lesson.questions.length<21).map(({code})=><div className="course-maintenance" key={code}><p>{code}: eight core questions and 13 optional questions. Existing content and progress are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addChapter3Practice(code)}>Add {code} practice</Button></div>)}{chapter6Targets.filter(({code,lesson})=>lesson&&lesson.questions.length<chapter6Practice[code].length).map(({code})=><div className="course-maintenance" key={code}><p>{code} Chapter 6 practice: eight core questions and 13 optional questions. Existing questions and tutor edits are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addChapter6Practice(code)}>Add {code} practice</Button></div>)}{chapter7Targets.filter(({code,lesson})=>lesson&&lesson.questions.length<chapter7Practice[code].length).map(({code})=><div className="course-maintenance" key={code}><p>{code} Chapter 7 practice: eight core questions and 13 optional questions. Existing questions and tutor edits are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addChapter7Practice(code)}>Add {code} practice</Button></div>)}{chapter8Targets.filter(({code,lesson})=>lesson&&lesson.questions.length<chapter8Practice[code].length).map(({code})=><div className="course-maintenance" key={code}><p>{code} Chapter 8 practice: eight core questions and 13 optional questions. Existing questions and tutor edits are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addChapter8Practice(code)}>Add {code} practice</Button></div>)}{chapter9Targets.filter(({code,lesson})=>lesson&&lesson.questions.length<chapter9Practice[code].length).map(({code})=><div className="course-maintenance" key={code}><p>{code} Probability and statistics practice: eight core questions and 13 optional questions. Existing questions and tutor edits are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addChapter9Practice(code)}>Add {code} practice</Button></div>)}{year10Chapter67Targets.filter(({lesson})=>lesson&&lesson.questions.length<21).map(({code})=><div className="course-maintenance" key={`year10-ch67-${code}`}><p>{code} textbook practice: eight core questions followed by 13 optional fluency, application and reasoning questions. Existing questions and tutor edits are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addYear10Ch67Practice(code)}>Add {code} practice</Button></div>)}{year10Chapter45Targets.filter(({lesson})=>lesson&&lesson.questions.length<21).map(({code})=><div className="course-maintenance" key={`year10-ch45-${code}`}><p>{code} textbook practice: eight core questions then 13 optional fluency, application and reasoning questions. Existing questions and tutor edits are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addYear10Ch45Practice(code)}>Add {code} practice</Button></div>)}{year10Ch23Targets.filter(({lesson})=>lesson&&lesson.questions.length<21).map(({code})=><div className="course-maintenance" key={`year10-${code}`}><p>{code} textbook practice: eight core questions followed by 13 optional fluency, application and reasoning questions. Existing questions and tutor edits are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addYear10Ch23Practice(code)}>Add {code} practice</Button></div>)}{chapter10Targets.filter(({code,lesson})=>lesson&&lesson.questions.length<chapter10Practice[code].length).map(({code})=><div className="course-maintenance" key={code}><p>{code} Chapter 10 practice: eight core questions and 13 optional questions. Existing questions and tutor edits are kept.</p><Button variant="outline" disabled={!!importing} onClick={()=>addChapter10Practice(code)}>Add {code} practice</Button></div>)}<NewCourseButton onCreate={addCourse}/><div className="content-list spaced">{courses.map(c=><button key={c.id} onClick={()=>openCourse(c.id)}><BookOpen size={20}/><strong>{c.title}</strong><span>{c.modules.length} modules · {lessons(c).length} lessons</span><ChevronRight size={17}/></button>)}</div>{confirmOldCourseRemoval&&<div className="course-removal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="remove-course-title"><div><h2 id="remove-course-title">Remove the older course?</h2><p>This permanently deletes “Year 9 maths” and its lessons. The chapter-based “{textbookCourse?.title||textbookCourseTitle}” course stays available.</p><div className="buttons"><Button variant="outline" onClick={()=>setConfirmOldCourseRemoval(false)}>Cancel</Button><Button onClick={async()=>{setConfirmOldCourseRemoval(false);await removeOldYear9Course()}}>Delete older course</Button></div></div></div>}</>)}
+ {page==="Content"&&isTutor&&(catalogueStatus||<ContentWorkspace client={db} actorId={userId} courses={courses}
+  catalogueVersion={catalogueVersion} onOpenCourse={openCourse} onCreateCourse={addCourse} onRefresh={load} onMessage={setMessage}
+  onCourseRemoved={()=>{setCourseId(null);setPage("Courses")}}/>)}
  {page==="Announcements"&&<Announcements key={userId} client={db} canPublish={isTutor&&currentProfile?.role==="tutor"} students={isTutor?students:[]}/>}
  {page==="Account"&&<><Heading eyebrow="ACCOUNT" title="Your account"/><div className="account-card" data-proximity-glow={isTutor?undefined:""}>{isTutor?<span className="avatar">T</span>:<StudentAvatar avatarKey={currentProfile?.avatar_key} name={currentProfile?.full_name||"Student"}/>}<div><strong>{currentProfile?.full_name||(db?(isTutor?"Tutor account":"Student account"):"Preview account")}</strong><p>{isTutor?"Tutor":currentProfile?.year_level||"Student"}</p>{accountEmail&&<p className="break-all"><strong>Email</strong> {accountEmail}</p>}</div></div>{!isTutor&&<section className="appearance-card" data-proximity-glow="" aria-labelledby="appearance-heading"><div><h2 id="appearance-heading">Appearance</h2><p>Choose the study view that feels right for you.</p></div><label htmlFor="student-theme">Colour scheme<select id="student-theme" value={studentTheme} onChange={event=>updateStudentTheme(event.target.value as "light"|"midnight")}><option value="light">Classic light</option><option value="midnight">Midnight study</option></select></label></section>}{!isTutor&&<StudentProfileEditor key={students.find(s=>s.id===userId)?.id||"student-profile"} profile={students.find(s=>s.id===userId)} onSave={saveStudentProfile}/ >}{db&&url&&key&&<AccountPasswordForm key={"account-password:"+userId} client={db} backendUrl={url} publicKey={key} userId={userId}/>}
  {db?<Button variant="outline" onClick={()=>void db?.auth.signOut()}>Sign out</Button>:<p className="muted">Preview changes last only while this page is open. Connect Supabase for real accounts and saved progress.</p>}</>}

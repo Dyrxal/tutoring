@@ -26,3 +26,17 @@ The calculation benchmarks use synthetic records and exclude network and browser
 ### Content inventory follow-up
 
 Recorded before the Content split. The current Content view fetches every full question row to decide which import buttons to show. Most buttons only need lesson counts, and the Chapter 1 pilot buttons only need saved prompts. The Content module will use catalogue counts and read prompts only for the pilot lessons. The actual import will still check the target lesson’s current rows before writing.
+
+## Verification after implementation
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Tutor Analytics calculation | 3,475.67 ms | 24.72–44.73 ms across two runs |
+| Homework calculation | 52.31 ms | 0.79–2.66 ms across two runs |
+| Shared Workspace chunk, gzip | 43,547 bytes | 34,762 bytes |
+| Workspace source | 957 lines, 132,198 bytes | 475 lines, 79,839 bytes |
+| Cold student dashboard API requests | 8 | 7 |
+
+The timed runs produced identical analytics totals, per-student and per-lesson results, most-missed rankings, and homework assignment and availability lists. The request comparison used the same synthetic 1,794-question course. The lesson-detail browser check confirmed that closed analytics panels do not mount individual questions. Mocked Content checks verified that an import appended 19 questions with their seed IDs and left the two existing rows intact. A separate check confirmed that an attempt on the older course blocks removal. TypeScript, the preview build and all 182 automated tests passed.
+
+The main entry points are `app/Workspace.tsx` for navigation, `app/ContentWorkspace.tsx` and `app/content-import.ts` for maintenance, `app/tutor-analytics.ts` for analytics calculations, and `app/workspace-data.ts` and `app/next-tasks.ts` for scoped reads and homework progress.
