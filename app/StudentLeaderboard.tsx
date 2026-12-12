@@ -22,22 +22,22 @@ type Props={
 
 type StudentChoice={id:string;full_name:string;avatar_key?:string|null};
 type TutorView={students:StudentChoice[]};
-type Standing={rank:number;score:number;is_self:boolean;alias:string|null};
+type Standing={rank:number;score:number;is_self:boolean;alias:string|null;real_name?:string|null};
 
-function useLiveStandings(client:SupabaseClient|null,studentId:string,events:LeaderboardEvent[],weekStart:string){
+function useLiveStandings(client:SupabaseClient|null,studentId:string,events:LeaderboardEvent[],weekStart:string,tutorView:boolean){
  const [result,setResult]=useState<{rows:Standing[];error:boolean}|null>(null);
  useEffect(()=>{
   if(!client)return;
   let active=true;
   async function read(db:SupabaseClient){
    try{
-    const {data,error}=await db.rpc("weekly_scored_leaderboard",{p_student_id:studentId});
+    const {data,error}=await db.rpc(tutorView?"tutor_weekly_leaderboard":"weekly_scored_leaderboard",{p_student_id:studentId});
     if(active)setResult({rows:data??[],error:!!error});
    }catch{if(active)setResult({rows:[],error:true});}
   }
   void read(client);
   return()=>{active=false};
- },[client,studentId,events,weekStart]);
+ },[client,studentId,events,weekStart,tutorView]);
  return result;
 }
 
@@ -46,8 +46,8 @@ export default function LeaderboardWorkspace({tutor,...props}:Props&{tutor?:Tuto
  const [chosen,setChosen]=useState("");
  const student=tutor?.students.find(item=>item.id===chosen)??tutor?.students[0];
  const studentId=student?.id??props.studentId;
- return <StudentLeaderboard key={studentId} {...props} studentId={studentId}
-  avatar={tutor?student?.avatar_key:props.avatar} name={tutor?(student?.full_name||"Student preview"):"You"} events={events}
+ return <StudentLeaderboard key={`${studentId}:${!!tutor}`} {...props} studentId={studentId} tutorView={!!tutor}
+  avatar={tutor?student?.avatar_key:props.avatar} events={events}
   controls={tutor&&props.client?<LeaderboardControls client={props.client} studentId={student?.id??""} students={tutor.students} onSelect={setChosen} reload={events.reload}/>:undefined}/>;
 }
 
@@ -79,8 +79,8 @@ function LeaderboardControls({client,studentId,students,onSelect,reload}:{client
  </section>;
 }
 
-function StudentLeaderboard({client,studentId,name,avatar,onPractice,onHomework,events,controls}:Props&{
- name:string;events:ReturnType<typeof useEngagementRows<LeaderboardEvent>>;controls?:ReactNode;
+function StudentLeaderboard({client,studentId,tutorView,avatar,onPractice,onHomework,events,controls}:Props&{
+ tutorView:boolean;events:ReturnType<typeof useEngagementRows<LeaderboardEvent>>;controls?:ReactNode;
 }){
  const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{
@@ -90,12 +90,13 @@ function StudentLeaderboard({client,studentId,name,avatar,onPractice,onHomework,
   return()=>{window.clearInterval(timer);window.removeEventListener("focus",refresh)};
  },[]);
  const points=leaderboardWeek(events.rows,studentId,now);
- const live=useLiveStandings(client,studentId,events.rows,points.weekStart);
+ const live=useLiveStandings(client,studentId,events.rows,points.weekStart,tutorView);
  const pending=!!client&&(events.loading||!live);
  const unavailable=!!(events.error||live?.error);
  const total=live?.rows.find(row=>row.is_self)?.score??0;
  const scores=(live?.rows??[]).map((row,index)=>({
-  id:row.is_self?"you":`peer-${index}`,name:row.is_self?name:(row.alias??"Classmate"),
+  id:row.is_self?"you":`peer-${index}`,name:row.is_self&&!tutorView?"You":row.alias??"Classmate",
+  realName:tutorView?(row.real_name||"Name not set"):null,
   avatar:row.is_self?(avatar||"book"):"person",rank:row.rank,score:row.score,
  }));
  const week=weekFormatter.formatRange(new Date(`${points.weekStart}T12:00:00Z`),new Date(`${points.weekEnd}T12:00:00Z`));
@@ -122,7 +123,9 @@ function StudentLeaderboard({client,studentId,name,avatar,onPractice,onHomework,
         {rank===1?<><Crown size={17} aria-hidden="true"/><span className="sr-only">Rank 1</span></>:rank===null?"–":<><span className="sr-only">Rank </span>{rank}</>}
        </span>
        <StudentAvatar avatarKey={entry.avatar} name={entry.name} size="sm"/>
-       <span className="leaderboard-name">{entry.name}</span>
+       <span className="leaderboard-name">{entry.name}
+        {entry.realName&&<small className="leaderboard-real-name">{entry.realName}</small>}
+       </span>
        <span className="leaderboard-score">{entry.score===null?"–":<><strong>{scoreFormat.format(entry.score)}</strong> <span>pts</span></>}</span>
       </li>;
      })}
