@@ -1173,6 +1173,40 @@
   border-top: 1px solid var(--border);
 }
 
+.homework-review-entry {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.homework-deadline-editor { border-top: 1px solid var(--border); padding-top: 10px; }
+.homework-deadline-editor > summary { color: var(--primary); font-weight: 650; }
+.homework-deadline-editor .task-filters { margin: 12px 0; }
+
+.homework-review { margin-top: 14px; }
+.homework-review-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.homework-review-stats dt { color: var(--muted-foreground); font-size: .8125rem; }
+.homework-review-stats dd { margin: 3px 0 0; font-size: 1.125rem; font-weight: 700; }
+.homework-review-lesson { border-top: 1px solid var(--border); padding: 12px 0 4px; }
+.homework-review-lesson header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.homework-review-lesson h4 { margin: 0; font-weight: 650; }
+.homework-review-question { padding: 8px 4px; }
+.homework-review-question summary span { margin-left: 4px; color: var(--muted-foreground); font-size: .8125rem; }
+.homework-review-question p { overflow-wrap: anywhere; }
+.homework-review-question ol { padding: 0; list-style: none; }
+.homework-review-question li { display: grid; gap: 4px; overflow-wrap: anywhere; }
+
 .homework-task-actions,
 .tutor-enrol-form {
   display: flex;
