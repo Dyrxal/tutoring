@@ -93,7 +93,7 @@ function DeadlineFields({mode,date,disabled,onMode,onDate}:{
   <label>Deadline<select value={mode} disabled={disabled} onChange={event=>onMode(event.target.value as DeadlineMode)}>
    <option value="none">No deadline</option><option value="next_class">Due next class</option><option value="date">Specific date</option>
   </select></label>
-  {mode==="date"&&<label>Due date<input type="date" value={date} required disabled={disabled} onChange={event=>onDate(event.target.value)}/></label>}
+  {mode==="date"&&<label>Due date<input type="date" min="0001-01-01" max="9999-12-31" value={date} required disabled={disabled} onChange={event=>onDate(event.target.value)}/></label>}
  </>;
 }
 
