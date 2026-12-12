@@ -86,6 +86,16 @@ export async function removeExtraTask(client:SupabaseClient,tutorId:string,id:st
  if(error||!data)throw new Error(taskSaveError(error));return data as ExtraTask;
 }
 export type HomeworkEdit="restore"|"add_optional";
+export async function updateHomeworkDeadline(client:SupabaseClient,studentId:string,assignmentId:string,date:string|null,nextClass:boolean){
+ const {data,error}=await client.rpc("update_homework_deadline",{
+  p_student_id:studentId,p_assignment_id:assignmentId,p_due_date:date,p_due_next_class:nextClass,
+ });
+ if(error)throw new Error(taskSaveError(error));
+ if(!Array.isArray(data)||!data.some(row=>row.id===assignmentId)||data.some(row=>
+  row.student_id!==studentId||(row.due_date??null)!==date||row.due_next_class!==nextClass
+ ))throw new Error("The deadline change could not be confirmed. Reload homework and try again.");
+ return data as ExtraTask[];
+}
 export async function editHomeworkAssignment(client:SupabaseClient,tutorId:string,id:string,action:HomeworkEdit){
  const {data,error}=await client.rpc("edit_homework_assignment",{p_tutor_id:tutorId,p_id:id,p_action:action});
  if(error||!data)throw new Error(taskSaveError(error));

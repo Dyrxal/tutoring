@@ -1178,6 +1178,10 @@
   border-top: 1px solid var(--border);
 }
 
+.homework-deadline-editor { border-top: 1px solid var(--border); padding-top: 10px; }
+.homework-deadline-editor > summary { color: var(--primary); font-weight: 650; }
+.homework-deadline-editor .task-filters { margin: 12px 0; }
+
 .homework-review { margin-top: 14px; }
 .homework-review-stats {
   display: grid;

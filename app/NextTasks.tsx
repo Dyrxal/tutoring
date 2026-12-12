@@ -3,7 +3,7 @@ import {lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {ChevronRight,Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {answeredLessonQuestions,availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,assignmentDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
+import {answeredLessonQuestions,availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,updateHomeworkDeadline,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,assignmentDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
 
 type Shared={client:SupabaseClient|null;studentId:string;courses:TaskCourse[];completed:string[];lastLessonId?:string|null;attempts?:TaskAttempt[];progressReady?:boolean;timezone?:string};
 const HomeworkReview=lazy(()=>import("./HomeworkReview"));
@@ -84,11 +84,41 @@ function groupHomework(items:ReturnType<typeof extraTaskItems>){
 const assignmentDate=new Intl.DateTimeFormat("en-AU",{dateStyle:"medium",timeZone:"Australia/Sydney"});
 
 type TutorTasksProps=Shared&{tutorId:string};
+type DeadlineMode="none"|"next_class"|"date";
+
+function DeadlineFields({mode,date,disabled,onMode,onDate}:{
+ mode:DeadlineMode;date:string;disabled:boolean;onMode:(mode:DeadlineMode)=>void;onDate:(date:string)=>void;
+}){
+ return <>
+  <label>Deadline<select value={mode} disabled={disabled} onChange={event=>onMode(event.target.value as DeadlineMode)}>
+   <option value="none">No deadline</option><option value="next_class">Due next class</option><option value="date">Specific date</option>
+  </select></label>
+  {mode==="date"&&<label>Due date<input type="date" value={date} required disabled={disabled} onChange={event=>onDate(event.target.value)}/></label>}
+ </>;
+}
+
+function HomeworkDeadlineEditor({row,saving,onSave}:{
+ row:ExtraTask;saving:boolean;onSave:(date:string|null,nextClass:boolean)=>Promise<void>;
+}){
+ const [mode,setMode]=useState<DeadlineMode>(row.due_next_class?"next_class":row.due_date?"date":"none");
+ const [date,setDate]=useState(row.due_date??"");
+ return <details className="homework-deadline-editor">
+  <summary>Edit deadline</summary>
+  <form onSubmit={event=>{
+   event.preventDefault();
+   if(saving||(mode==="date"&&!date))return;
+   void onSave(mode==="date"?date:null,mode==="next_class");
+  }}>
+   <div className="task-filters"><DeadlineFields mode={mode} date={date} disabled={saving} onMode={setMode} onDate={setDate}/></div>
+   <Button type="submit" size="sm" disabled={saving||(mode==="date"&&!date)}>Save deadline</Button>
+  </form>
+ </details>;
+}
 
 export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,completed,attempts=[],timezone="Australia/Sydney"}:TutorTasksProps){
  const tasks=useExtraTasks(client,studentId,tutorId);
  const {rows,setRows,error,setError,loading,alive,revision,reload}=tasks,[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
- const [deadlineMode,setDeadlineMode]=useState<"none"|"next_class"|"date">("none");
+ const [deadlineMode,setDeadlineMode]=useState<DeadlineMode>("none");
  const [reviewKey,setReviewKey]=useState<string|null>(null);
  const assignmentEditor=useRef<HTMLDetailsElement>(null);
  const deadlineMissing=deadlineMode==="date"&&!dueDate;
@@ -153,6 +183,18 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
   }catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}
   finally{lock.current=false;if(alive.current&&revision.current===generation)setSaving(false)}
  }
+ async function saveDeadline(id:string,date:string|null,nextClass:boolean){
+  if(!client||lock.current)return;
+  lock.current=true;setSaving(true);setError("");setNotice("");
+  const generation=revision.current;
+  try{
+   const saved=await updateHomeworkDeadline(client,studentId,id,date,nextClass);
+   if(!alive.current||revision.current!==generation)return;
+   setRows(current=>mergeExtraTasks(current,saved));
+   setNotice("Homework deadline updated.");
+  }catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}
+  finally{lock.current=false;if(alive.current&&revision.current===generation)setSaving(false)}
+ }
  function assignmentEdits(row:ExtraTask,task:LessonTask,completed:boolean){
   if(row.removed_at)return <Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"restore")}>Restore assignment</Button>;
   return <>
@@ -162,10 +204,8 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
   </>;
  }
  const assignmentForm=<>
-   <div className="task-filters task-assignment-filters"><label>Course<select value={courseId} disabled={saving} onChange={e=>{setCourseId(e.target.value);setChapterId("")}}><option value="">All enrolled courses</option>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Chapter<select value={chapterId} disabled={saving} onChange={e=>setChapterId(e.target.value)}><option value="">All chapters</option>{chapters.map(({course,chapter})=><option key={chapter.id} value={chapter.id}>{courses.length>1?`${course.title} · `:""}{chapter.title}</option>)}</select></label><label>Deadline<select value={deadlineMode} disabled={saving||!!pending.current} onChange={event=>{setDeadlineMode(event.target.value as typeof deadlineMode);setNotice("")}}>
-     <option value="none">No deadline</option><option value="next_class">Due next class</option><option value="date">Specific date</option>
-    </select></label>
-    {deadlineMode==="date"&&<label>Due date<input type="date" value={dueDate} required disabled={saving||!!pending.current} onChange={event=>{setDueDate(event.target.value);setNotice("")}}/></label>}
+   <div className="task-filters task-assignment-filters"><label>Course<select value={courseId} disabled={saving} onChange={e=>{setCourseId(e.target.value);setChapterId("")}}><option value="">All enrolled courses</option>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Chapter<select value={chapterId} disabled={saving} onChange={e=>setChapterId(e.target.value)}><option value="">All chapters</option>{chapters.map(({course,chapter})=><option key={chapter.id} value={chapter.id}>{courses.length>1?`${course.title} · `:""}{chapter.title}</option>)}</select></label>
+    <DeadlineFields mode={deadlineMode} date={dueDate} disabled={saving||!!pending.current} onMode={value=>{setDeadlineMode(value);setNotice("")}} onDate={value=>{setDueDate(value);setNotice("")}}/>
    </div>
    <fieldset className="task-options" disabled={saving||!!error}><legend>Add extra subchapters</legend>{shown.length>0?<><div className="task-select-actions"><button type="button" onClick={()=>changeSelection([...new Set([...selected,...shown.map(t=>t.lesson.id)])])}>Select all matching</button><button type="button" onClick={()=>changeSelection([])}>Clear selection</button></div>{chapterGroups.map(({course,chapter,tasks})=><details className="task-chapter" key={`${course.id}:${chapter.id}`}>
     <summary><ChevronRight size={16} aria-hidden="true"/><span className="task-chapter-title"><strong>{chapter.title}</strong><small>{course.title}</small></span><span className="task-chapter-count">{tasks.filter(task=>selected.includes(task.lesson.id)).length} of {tasks.length} selected</span></summary>
@@ -194,10 +234,11 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
  </>;
  function renderBatch({key,items,open,done}:typeof batches[number]){
   const first=items[0];
+  const activeAssignment=items.find(({row})=>!row.removed_at)?.row;
   const courseTitle=[...new Set(items.map(({task})=>task.course.title))].join(" · ");
   const chapter=items.every(({task})=>task.chapter.id===first.task.chapter.id)?first.task.chapter.title:null;
   const title=open?[courseTitle,chapter].filter(Boolean).join(" · "):items.map(({task})=>task.lesson.title).join(" · ");
-  const timing=open?assignmentDeadline(first.row,timezone):
+  const timing=open?assignmentDeadline(activeAssignment??first.row,timezone):
    <>Assigned <time dateTime={first.row.assigned_at}>{assignmentDate.format(new Date(first.row.assigned_at))}</time></>;
   return <details className="homework-batch" key={key}>
    <summary><strong>{title}</strong><small>{timing} · {done} of {items.length} {items.length===1?"task":"tasks"} complete</small></summary>
@@ -211,6 +252,8 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
      </>}
     </div>
    </li>)}</ul>
+   {open&&client&&activeAssignment&&<HomeworkDeadlineEditor row={activeAssignment} saving={saving}
+    onSave={(date,nextClass)=>saveDeadline(activeAssignment.id,date,nextClass)}/>}
    {!open&&done>0&&client&&<div className="homework-review-entry">
     <Button variant="outline" size="sm" aria-expanded={reviewKey===key} onClick={()=>setReviewKey(reviewKey===key?null:key)}>
      {reviewKey===key?"Close homework review":"Review homework"}
