@@ -37,7 +37,7 @@ test('uncertain save retries reuse IDs, retain expected tutor and never return u
 test('student and tutor summaries render distinct next tasks, empty shells and accessible controls',()=>{
  const render=(Component,props)=>renderToStaticMarkup(React.createElement(Component,props));const common={client:null,studentId:'s',courses,completed:['a'],lastLessonId:'a'};
  const student=render(ui.StudentNextTasks,{...common,onOpen:()=>{}});assert(student.includes('Your next task'));assert(student.includes('Subchapter b'));assert(!student.includes('Subchapter a'));assert(student.includes('updates automatically'));assert(!student.includes('Manage extra tasks'));
- const tutor=render(ui.TutorHomeworkWorkspace,{...common,tutorId:'t'});assert(tutor.includes('Assign homework'));assert(tutor.includes('Assigned task history'));assert(tutor.includes('student-tasks-s'));
+ const tutor=render(ui.TutorHomeworkWorkspace,{...common,tutorId:'t'});assert(tutor.includes('Assign homework'));assert(tutor.includes('Completed homework'));assert(tutor.includes('student-tasks-s'));
  const shell=render(ui.StudentNextTasks,{...common,courses:[{id:'shell',title:'Shell',modules:[]}],onOpen:()=>{}});assert(shell.includes('when your tutor adds questions'));assert(!shell.includes('completed all'));
 });
 test('migration and UI enforce tutor-only writes, enrolment, retry safety, account guards and preservation',()=>{

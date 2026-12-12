@@ -80,6 +80,8 @@ function groupHomework(items:ReturnType<typeof extraTaskItems>){
  return [...groups.entries()].reverse();
 }
 
+const assignmentDate=new Intl.DateTimeFormat("en-AU",{dateStyle:"medium",timeZone:"Australia/Sydney"});
+
 type TutorTasksProps=Shared&{tutorId:string};
 
 export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,completed,attempts=[],timezone="Australia/Sydney"}:TutorTasksProps){
@@ -87,8 +89,14 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
  const {rows,setRows,error,setError,loading,alive,revision,reload}=tasks,[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
  const answered=useMemo(()=>answeredLessonQuestions(studentId,attempts),[studentId,attempts]);
  const tracked=useMemo(()=>extraTaskItems(rows,studentId,courses,completed,undefined,answered,true),[rows,studentId,courses,completed,answered]);
- const active=tracked.filter(item=>!item.row.removed_at&&!item.completed);
- const history=tracked.filter(item=>item.row.removed_at||item.completed).reverse();
+ const batches=groupHomework(tracked).map(([key,items])=>({
+  key,items,
+  open:items.some(({row,completed})=>!row.removed_at&&!completed),
+  done:items.filter(({row,completed})=>row.removed_at?row.manually_cleared:completed).length,
+ }));
+ const active=batches.filter(batch=>batch.open);
+ const completedBatches=batches.filter(batch=>!batch.open&&batch.done>0);
+ const hiddenBatches=batches.filter(batch=>!batch.open&&batch.done===0);
  const available=useMemo(()=>{
   const assigned=new Set(tracked.filter(item=>!item.row.removed_at).map(item=>item.task.lesson.id));
   return availableHomeworkTopics(courses,completed,assigned,answered);
@@ -165,43 +173,37 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
    })}</div></details>)}</>:<p className="muted">No unassigned, unfinished practice subchapters match these filters.</p>}</fieldset>
    <div className="next-task-row"><span className="muted">{selected.length} selected across all filters</span><Button disabled={!client||saving||(!selected.length&&!pending.current)} onClick={()=>void save()}><Plus size={16}/>{saving?"Saving…":error&&pending.current?"Retry saving":"Add selected subchapters"}</Button></div>
  </>;
- const historyPanel=<details className="completed-tasks">
-    <summary>Assigned task history ({history.length})</summary>
-    {history.length===0?<p className="muted">No past assignments yet.</p>:history.map(({row,task,completed,answeredCount,requiredCount})=>
-     <div className="next-task-row" key={row.id}>
-      <div><TaskTitle task={task}/><p className="muted">{answeredCount} of {requiredCount} assigned questions answered</p></div>
-      <span>{row.manually_cleared?"Manually cleared":row.removed_at?"Unfinished · Hidden":"Completed by student"}</span>
-      <div className="homework-task-actions">{assignmentEdits(row,task,completed)}</div>
-     </div>)}
-   </details>;
+ function renderBatch({key,items,open,done}:typeof batches[number]){
+  const first=items[0];
+  const courseTitle=[...new Set(items.map(({task})=>task.course.title))].join(" · ");
+  const chapter=items.every(({task})=>task.chapter.id===first.task.chapter.id)?first.task.chapter.title:null;
+  const title=open?[courseTitle,chapter].filter(Boolean).join(" · "):items.map(({task})=>task.lesson.title).join(" · ");
+  const timing=open?assignmentDeadline(first.row,timezone):
+   <>Assigned <time dateTime={first.row.assigned_at}>{assignmentDate.format(new Date(first.row.assigned_at))}</time></>;
+  return <details className="homework-batch" key={key}>
+   <summary><strong>{title}</strong><small>{timing} · {done} of {items.length} {items.length===1?"task":"tasks"} complete</small></summary>
+   <ul>{items.map(({row,task,completed,answeredCount,requiredCount})=><li key={row.id}>
+    <div><TaskTitle task={task}/><small>{answeredCount} of {requiredCount} assigned questions answered · {row.manually_cleared?"Manually cleared":row.removed_at?"Hidden":completed?"Completed by student":answeredCount?"In progress":"Not started"}</small></div>
+    <div className="homework-task-actions">
+     {assignmentEdits(row,task,completed)}
+     {!completed&&!row.removed_at&&<>
+      <Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"clear")}>Mark complete manually</Button>
+      <Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"hide")}>Hide unfinished task</Button>
+     </>}
+    </div>
+   </li>)}</ul>
+  </details>;
+ }
  return <div className="homework-workspace" id={`student-tasks-${studentId}`}>
   {loading?<p role="status">Loading tasks…</p>:<>
    <details className="homework-assign">
     <summary>Assign homework</summary>
     <div className="homework-assign-form">{assignmentForm}</div>
    </details><h3>Active homework</h3>
-    {active.length===0?<p className="muted">No open homework.</p>:groupHomework(tracked).filter(([,group])=>group.some(item=>!item.row.removed_at&&!item.completed)).map(([key,group])=>{
-     const first=group[0];
-     const due=assignmentDeadline(first.row,timezone);
-     const title=[...new Set(group.map(({task})=>task.course.title))].join(" · ");
-     const chapter=group.every(({task})=>task.chapter.id===first.task.chapter.id)?first.task.chapter.title:null;
-     const done=group.filter(item=>item.row.removed_at?item.row.manually_cleared:item.completed).length;
-     return <details className="homework-batch" key={key}>
-      <summary><strong>{title}{chapter&&` · ${chapter}`}</strong><small>{due} · {done} of {group.length} tasks complete</small></summary>
-      <ul>{group.map(({row,task,completed,answeredCount,requiredCount})=><li key={row.id}>
-       <div><TaskTitle task={task}/><small>{answeredCount} of {requiredCount} assigned questions answered · {row.manually_cleared?"Manually cleared":row.removed_at?"Unfinished · Hidden":completed?"Completed by student":answeredCount?"In progress":"Not started"}</small></div>
-       <div className="homework-task-actions">
-        {assignmentEdits(row,task,completed)}
-        {!completed&&!row.removed_at&&<>
-        <Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"clear")}>Mark complete manually</Button>
-        <Button variant="outline" disabled={saving} onClick={()=>void changeAssignment(row.id,"hide")}>Hide unfinished task</Button>
-        </>}
-       </div>
-      </li>)}</ul>
-     </details>;
-    })}
-    {historyPanel}
-
+   {active.length===0?<p className="muted">No open homework.</p>:active.map(renderBatch)}
+   <h3>Completed homework</h3>
+   {completedBatches.length===0?<p className="muted">No completed homework yet.</p>:completedBatches.map(renderBatch)}
+   {hiddenBatches.length>0&&<><h3>Other past homework</h3>{hiddenBatches.map(renderBatch)}</>}
   </>}
   {error&&<div className="report-error" role="alert"><p>{error}</p>{error.includes("one-time database setup")&&<a href="/setup/20261012_next_tasks.sql" download>Download next-task setup SQL</a>}<Button variant="outline" disabled={saving} onClick={()=>pending.current?void save():void reload()}>{pending.current?"Retry saving":"Reload tasks"}</Button></div>}{notice&&<p className="task-success" role="status">{notice}</p>}
  </div>;
