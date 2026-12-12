@@ -1249,3 +1249,8 @@
 .homework-group .outline{padding-top:0;border-top:0}
 .homework-group .outline button{justify-content:space-between}
 @media(max-width:800px){.lesson-aside.homework-view-aside{display:block}.homework-group{position:static}}
+
+.practice-hint { display: grid; justify-items: start; gap: 9px; margin-top: 10px; }
+.practice-hint-copy { padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--foreground); }
+.practice-hint-copy p { margin: 0 0 5px; }
+.practice-hint summary { cursor: pointer; font-weight: 600; }
