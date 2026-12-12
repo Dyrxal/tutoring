@@ -33,6 +33,8 @@
 .leaderboard-rank { display: grid; place-content: center; width: 27px; height: 27px; border-radius: 7px; color: var(--muted-foreground); font-weight: 650; }
 .leaderboard-rank[data-first] { color: var(--board-gold); background: var(--board-gold-bg); }
 .leaderboard-name, .leaderboard-score strong { font-weight: 700; }
+.leaderboard-name { overflow-wrap: anywhere; }
+.leaderboard-real-name { display: block; color: var(--muted-foreground); font-size: .8125rem; font-weight: 500; }
 .leaderboard-score { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
 .leaderboard-score span { color: var(--muted-foreground); font-size: .8125rem; }
 .leaderboard-reset { margin: 13px 0 0 10px; }
