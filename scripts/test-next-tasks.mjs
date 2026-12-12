@@ -74,6 +74,27 @@ test('assignment dates display as calendar dates and become overdue after the du
  assert.equal(api.taskDeadline(null,'Australia/Sydney',now),'No deadline');
 });
 
+test('homework review counts only this student’s required lesson attempts in the assignment period',()=>{
+ const {homeworkReview}=load('app/homework-review.ts');
+ const assigned='2026-10-12T01:00:00Z',next='2026-10-14T01:00:00Z';
+ const row=extra('set','a',{assigned_at:assigned,question_scope:'core'});
+ const [item]=api.extraTaskItems([row],'s',courses,[]);
+ const attempt=(id,question_id,is_correct,attempted_at=assigned,student_id='s',attempt_context='lesson')=>({id,question_id,is_correct,attempted_at,student_id,attempt_context});
+ const report=homeworkReview([item],[row,extra('later','a',{assigned_at:next})],[
+  attempt('4','a-q1',true),attempt('1','a-q0',true),attempt('2','a-q1',false),
+  attempt('3','a-q2',false),attempt('5','a-q2',true,next),
+  attempt('6','a-q3',true,'2026-10-11T01:00:00Z'),
+  attempt('7','a-q4',true,assigned,'other'),attempt('8','a-q5',true,assigned,'s','scheduled_review'),
+  attempt('9','a-q8',true),
+ ],'s');
+ assert.equal(report.required,8);
+ assert.equal(report.attempted,3);
+ assert.equal(report.firstCorrect,1);
+ assert.equal(report.corrected,1);
+ assert.equal(report.revisit,1);
+ assert.equal(report.lessons[0].questions[1].attempts[0].id,'2');
+});
+
 test('saving question requirements rejects an older backend that silently ignores them',async()=>{
  const items=[{id:'new',lesson_id:'a',sort_order:0,question_scope:'all',due_date:'2030-12-05'}];
  const client={rpc:async()=>({data:[extra('new','a')],error:null})};

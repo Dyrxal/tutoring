@@ -1,11 +1,12 @@
 "use client";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {ChevronRight,Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {answeredLessonQuestions,availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,assignmentDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
 
 type Shared={client:SupabaseClient|null;studentId:string;courses:TaskCourse[];completed:string[];lastLessonId?:string|null;attempts?:TaskAttempt[];progressReady?:boolean;timezone?:string};
+const HomeworkReview=lazy(()=>import("./HomeworkReview"));
 export function useExtraTasks(client:SupabaseClient|null,studentId:string,actorId:string,activeOnly=false){
  const [rows,setRows]=useState<ExtraTask[]>([]),[error,setError]=useState(""),[loading,setLoading]=useState(!!client),alive=useRef(false),revision=useRef(0);
  async function reload(){if(!client||!alive.current)return;const generation=++revision.current;setLoading(true);setError("");try{const data=await fetchExtraTasks(client,studentId,activeOnly);if(alive.current&&revision.current===generation)setRows(data)}catch(e){if(alive.current&&revision.current===generation)setError((e as Error).message)}finally{if(alive.current&&revision.current===generation)setLoading(false)}}
@@ -88,6 +89,8 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
  const tasks=useExtraTasks(client,studentId,tutorId);
  const {rows,setRows,error,setError,loading,alive,revision,reload}=tasks,[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
  const [deadlineMode,setDeadlineMode]=useState<"none"|"next_class"|"date">("none");
+ const [reviewKey,setReviewKey]=useState<string|null>(null);
+ const assignmentEditor=useRef<HTMLDetailsElement>(null);
  const deadlineMissing=deadlineMode==="date"&&!dueDate;
  const answered=useMemo(()=>answeredLessonQuestions(studentId,attempts),[studentId,attempts]);
  const tracked=useMemo(()=>extraTaskItems(rows,studentId,courses,completed,undefined,answered,true),[rows,studentId,courses,completed,answered]);
@@ -114,6 +117,14 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
   return lesson&&questionRequirement(lesson,"core",answered).completed?"all":"core";
  }
  function changeSelection(ids:string[]){pending.current=null;setSelected(ids);setNotice("")}
+ function openFollowUp(task:LessonTask){
+  const inCourse=available.filter(option=>option.course.id===task.course.id);
+  setCourseId(inCourse.length?task.course.id:"");
+  setChapterId(inCourse.some(option=>option.chapter.id===task.chapter.id)?task.chapter.id:"");
+  if(!assignmentEditor.current)return;
+  assignmentEditor.current.open=true;
+  assignmentEditor.current.querySelector("summary")?.focus();
+ }
  async function save(remainingLessonId?:string){
   if(!client||lock.current||deadlineMissing)return;
   const targetIds=remainingLessonId?[remainingLessonId]:selected;
@@ -200,11 +211,19 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
      </>}
     </div>
    </li>)}</ul>
+   {!open&&done>0&&client&&<div className="homework-review-entry">
+    <Button variant="outline" size="sm" aria-expanded={reviewKey===key} onClick={()=>setReviewKey(reviewKey===key?null:key)}>
+     {reviewKey===key?"Close homework review":"Review homework"}
+    </Button>
+    {reviewKey===key&&<Suspense fallback={<p role="status">Opening homework review…</p>}>
+     <HomeworkReview key={key} client={client} studentId={studentId} items={items} assignments={rows} onFollowUp={openFollowUp}/>
+    </Suspense>}
+   </div>}
   </details>;
  }
  return <div className="homework-workspace" id={`student-tasks-${studentId}`}>
   {loading?<p role="status">Loading tasks…</p>:<>
-   <details className="homework-assign">
+   <details className="homework-assign" ref={assignmentEditor}>
     <summary>Assign homework</summary>
     <div className="homework-assign-form">{assignmentForm}</div>
    </details><h3>Active homework</h3>
