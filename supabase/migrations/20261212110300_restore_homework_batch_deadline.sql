@@ -30,6 +30,11 @@ begin
    from public.student_lesson_tasks h
    where h.student_id=task.student_id and h.assigned_at=task.assigned_at
     and h.assigned_by is not distinct from task.assigned_by and h.removed_at is null
+    and exists (
+     select from public.lessons l join public.modules m on m.id=l.module_id
+     join public.enrolments e on e.course_id=m.course_id
+     where l.id=h.lesson_id and e.student_id=h.student_id
+    )
    order by h.sort_order,h.id limit 1;
    if found then
     task.due_date:=active_sibling.due_date;
