@@ -14,3 +14,10 @@ test('unrecognised mistakes get a general next step without guessing a cause',()
  assert.match(hint.first,/order/i);
  assert(!JSON.stringify(hint).includes('29'));
 });
+
+test('mentioning a median does not give away the definition or suggest the wrong calculation',()=>{
+ const definition=buildPracticeHint({prompt:'For an even number of data values, the median is…',response:'the smallest value',expected:'the mean of the two middle ordered values'});
+ const range=buildPracticeHint({prompt:'The values have median 12. Find its range.',response:'12',expected:'25'});
+ assert.doesNotMatch(JSON.stringify(definition),/middle values/i);
+ assert.doesNotMatch(JSON.stringify(range),/middle values/i);
+});
