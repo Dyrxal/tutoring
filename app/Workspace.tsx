@@ -45,6 +45,7 @@ const LessonEditor=lazy(()=>import("./LessonFlow").then(module=>({default:module
 const FormattedQuestionDisplay=lazy(()=>import("./QuestionFormatting").then(module=>({default:module.FormattedQuestionDisplay})));
 const FormattedQuestionPrompt=lazy(()=>import("./QuestionFormatting").then(module=>({default:module.FormattedQuestionPrompt})));
 const QuestionEditor=lazy(()=>import("./QuestionEditor").then(module=>({default:module.default})));
+const PracticeTests=lazy(()=>import("./PracticeTests"));
 const PdfViewer=lazy(()=>import("./PdfViewer"));
 const NewCourseButton=lazy(()=>import("./NewCourseButton"));
 const ContentWorkspace=lazy(()=>import("./ContentWorkspace"));
@@ -374,7 +375,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  async function enrol(student:string,course:string){await save("enrolments",{student_id:student,course_id:course})}
  const engagementNav=[["Leaderboard",Trophy] as const,["Shop",ShoppingBag] as const];
  const leaderboardAvailable=isTutor||visible.length>0;
- const nav=isTutor?[["Dashboard",LayoutDashboard],["Courses",BookOpen],["Tutor Analytics",BarChart3],["Reported Problems",Flag],["Students",Users],["Content",Layers3],...engagementNav,["Account",UserRound]]:[["Dashboard",LayoutDashboard],["Progress",BarChart3],...engagementNav.filter(([name])=>name!=="Leaderboard"||leaderboardAvailable),["Account",UserRound]];
+ const nav=isTutor?[["Dashboard",LayoutDashboard],["Courses",BookOpen],["Practice tests",FileText],["Tutor Analytics",BarChart3],["Reported Problems",Flag],["Students",Users],["Content",Layers3],...engagementNav,["Account",UserRound]]:[["Dashboard",LayoutDashboard],["Practice tests",FileText],["Progress",BarChart3],...engagementNav.filter(([name])=>name!=="Leaderboard"||leaderboardAvailable),["Account",UserRound]];
  const catalogueStatus=db&&!catalogueReady?<section className="student-dashboard-empty" aria-live="polite">{activityLoadError?<><p role="alert">Your courses could not be loaded.</p><Button onClick={()=>void load()}>Try loading again</Button></>:<p role="status">Loading your courses…</p>}</section>:null;
  const questionLoadStatus=selection?.error
   ?<div><p role="alert">Practice questions could not be loaded.</p><Button variant="outline" onClick={()=>setLessonRevision(value=>value+1)}>Retry loading questions</Button></div>
@@ -465,6 +466,8 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  {page==="Content"&&isTutor&&(catalogueStatus||<ContentWorkspace client={db} actorId={userId} courses={courses}
   catalogueVersion={catalogueVersion} onOpenCourse={openCourse} onCreateCourse={addCourse} onRefresh={load} onMessage={setMessage}
   onCourseRemoved={()=>{setCourseId(null);setPage("Courses")}}/>)}
+ {page==="Practice tests"&&(catalogueStatus||<PracticeTests key={userId} client={db} userId={userId}
+   tutor={isTutor} courses={visible} students={students} email={session?.user.email??""}/>)}
  {page==="Announcements"&&<Announcements key={userId} client={db} canPublish={isTutor&&currentProfile?.role==="tutor"} students={isTutor?students:[]}/>}
  {page==="Account"&&<><Heading eyebrow="ACCOUNT" title="Your account"/><div className="account-card" data-proximity-glow={isTutor?undefined:""}>{isTutor?<span className="avatar">T</span>:<StudentAvatar avatarKey={currentProfile?.avatar_key} name={currentProfile?.full_name||"Student"}/>}<div><strong>{currentProfile?.full_name||(db?(isTutor?"Tutor account":"Student account"):"Preview account")}</strong><p>{isTutor?"Tutor":currentProfile?.year_level||"Student"}</p>{accountEmail&&<p className="break-all"><strong>Email</strong> {accountEmail}</p>}</div></div>{!isTutor&&<section className="appearance-card" data-proximity-glow="" aria-labelledby="appearance-heading"><div><h2 id="appearance-heading">Appearance</h2><p>Choose the study view that feels right for you.</p></div><label htmlFor="student-theme">Colour scheme<select id="student-theme" value={studentTheme} onChange={event=>updateStudentTheme(event.target.value as "light"|"midnight")}><option value="light">Classic light</option><option value="midnight">Midnight study</option></select></label></section>}{!isTutor&&<StudentProfileEditor key={students.find(s=>s.id===userId)?.id||"student-profile"} profile={students.find(s=>s.id===userId)} onSave={saveStudentProfile}/ >}{db&&url&&key&&<AccountPasswordForm key={"account-password:"+userId} client={db} backendUrl={url} publicKey={key} userId={userId}/>}
  {db?<Button variant="outline" onClick={()=>void db?.auth.signOut()}>Sign out</Button>:<p className="muted">Preview changes last only while this page is open. Connect Supabase for real accounts and saved progress.</p>}</>}

@@ -86,3 +86,6 @@
 
 .task-deadline-fields{display:grid;gap:8px;align-content:start}
 .flagged-questions-disclosure>summary{cursor:pointer;font-weight:650}
+
+/* Keep every navigation item reachable on shorter screens. */
+.shell > .sidebar { overflow-y: auto; }
