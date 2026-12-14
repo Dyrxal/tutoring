@@ -66,6 +66,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
     const {paper, attempt, saved} = view;
     const student = attempt && names.get(attempt.student_id);
     const studentResult = !tutor && (attempt || saved);
+    const previewOnly = tutor && !attempt;
     return <div className="test-workspace">
       {back}
       <div className="heading">
@@ -75,19 +76,18 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
       </div>
       {studentResult ? <TestResult client={client} paper={paper} id={studentResult.id} initial={saved}
         onRetry={() => open({paper})}/> : <>
-        <div className="test-switch">
+        {!previewOnly && <div className="test-switch">
           <Button variant={showSheet ? "outline" : "default"} aria-pressed={!showSheet} onClick={() => setShowSheet(false)}>Paper</Button>
           <Button variant={showSheet ? "default" : "outline"} aria-pressed={showSheet} onClick={() => setShowSheet(true)}>
-            {tutor ? (attempt ? "Marking" : "Answer key") : "Answers"}
+            {tutor ? "Marking" : "Answers"}
           </Button>
-        </div>
-        <div className="test-desk" data-sheet={showSheet}>
+        </div>}
+        <div className={previewOnly ? "test-preview" : "test-desk"} data-sheet={showSheet}>
           <Suspense fallback={<p role="status">Loading paper…</p>}>
             <PdfViewer key={paper.id} client={client} path={paper.pdf_path} title={paper.title} paper/>
           </Suspense>
-          {tutor ?
-            <MarkSheet client={client} paper={paper} attempt={attempt} onDone={() => open("library")}/> :
-            <AnswerSheet client={client} paper={paper} studentId={userId} history={catalogue?.history ?? []} onSaved={result => open({paper, saved: result})}/>}
+          {tutor && attempt && <MarkSheet client={client} paper={paper} attempt={attempt} onDone={() => open("library")}/>}
+          {!tutor && <AnswerSheet client={client} paper={paper} studentId={userId} history={catalogue?.history ?? []} onSaved={result => open({paper, saved: result})}/>}
         </div>
       </>}
     </div>;

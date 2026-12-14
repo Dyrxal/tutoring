@@ -15,7 +15,7 @@ type Props = {
 
 export default function PublishTest({client, userId, email, courses, initialCourse, onPublished}: Props) {
   const [course, setCourse] = useState(initialCourse || courses[0].id);
-  const [rows, setRows] = useState([{label: "1", topic: "", marks: "1", answer: ""}]);
+  const [rows, setRows] = useState([{label: "1", topic: "", marks: "1"}]);
   const [pdf, setPdf] = useState<{id: string; file: File}>();
   const uploadedId = useRef("");
   const [error, setError] = useState("");
@@ -31,11 +31,12 @@ export default function PublishTest({client, userId, email, courses, initialCour
     const form = new FormData(event.currentTarget);
     const title = String(form.get("title")).trim();
     const address = String(form.get("email")).trim();
+    // The publishing RPC uses an empty answer to designate a tutor-marked part.
     const questions = rows.map(row => ({
-      label: row.label.trim(), topic: row.topic.trim(), marks: Number(row.marks), answer: row.answer.trim()
+      label: row.label.trim(), topic: row.topic.trim(), marks: Number(row.marks), answer: ""
     }));
-    if (!title || questions.some(q => !q.label || !q.topic || (q.answer && q.answer.split("|").some(a => !a.trim())))) {
-      setError("Check the title, question numbers, topics and answer alternatives.");
+    if (!title || questions.some(q => !q.label || !q.topic)) {
+      setError("Check the title, question numbers and topics.");
       return;
     }
     if (new Set(questions.map(q => q.label.toLowerCase())).size < rows.length) {
@@ -92,15 +93,13 @@ export default function PublishTest({client, userId, email, courses, initialCour
         <label>Tutor email for working<input name="email" type="email" defaultValue={email} maxLength={254} required/></label>
       </div>
       <section className="test-panel test-pad">
-        <h2>Marking guide</h2>
-        <p>Add a row for each part in paper order. Use the same topic name to group marks. Separate accepted answers with | or leave the key blank for tutor marking.</p>
-        <p>Text matches exactly, including units and case. Equivalent decimal values count as equal. Use tutor marking for working and partial credit.</p>
+        <h2>Question parts</h2>
+        <p>Add each part in paper order. Group parts by topic for the score breakdown. You’ll award marks after students submit.</p>
         <datalist id="test-topics">{[...new Set(rows.map(row => row.topic.trim()).filter(Boolean))].map(topic => <option key={topic} value={topic}/>)}</datalist>
         {rows.map((row, i) => <div className="test-edit-row" key={i}>
           <label>Part<input required maxLength={16} value={row.label} onChange={e => change(i, "label", e.target.value)}/></label>
           <label>Topic<input required list="test-topics" maxLength={80} value={row.topic} onChange={e => change(i, "topic", e.target.value)}/></label>
           <label>Marks<input required type="number" min={1} max={100} value={row.marks} onChange={e => change(i, "marks", e.target.value)}/></label>
-          <label>Answer key<input maxLength={500} placeholder="Tutor marked" value={row.answer} onChange={e => change(i, "answer", e.target.value)}/></label>
           <Button type="button" variant="ghost" size="icon" disabled={rows.length === 1} aria-label={"Remove part " + row.label}
             onClick={() => setRows(rows.filter((_, index) => index !== i))}><Trash2/></Button>
         </div>)}
@@ -108,9 +107,9 @@ export default function PublishTest({client, userId, email, courses, initialCour
           <Button type="button" variant="outline" disabled={rows.length >= 150} onClick={() => {
             const last = rows[rows.length - 1];
             const label = /^\d+$/.test(last.label) ? String(Number(last.label) + 1) : "";
-            setRows([...rows, {label, topic: last.topic, marks: "1", answer: ""}]);
+            setRows([...rows, {label, topic: last.topic, marks: "1"}]);
           }}><Plus/> Add part</Button>
-          <small>{rows.reduce((sum, q) => sum + Number(q.marks), 0)} marks · {rows.filter(q => !q.answer.trim()).length} tutor marked</small>
+          <small>{rows.reduce((sum, q) => sum + Number(q.marks), 0)} marks in total</small>
         </div>
       </section>
       {error && <p role="alert">{error}</p>}

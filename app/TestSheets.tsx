@@ -99,11 +99,11 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
   </section>;
 }
 
-function useAttempt(client: SupabaseClient, id?: string, initial?: TestAttempt) {
+function useAttempt(client: SupabaseClient, id: string, initial?: TestAttempt) {
   const [attempt, setAttempt] = useState(initial);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!id || initial) return;
+    if (initial) return;
     let cancelled = false;
     void client.from("practice_test_attempts").select("*").eq("id", id).single<TestAttempt>().then(({data, error}) => {
       if (cancelled) return;
@@ -151,24 +151,12 @@ export function TestResult({client, paper, id, initial, onRetry}: SheetProps & {
 }
 
 export function MarkSheet({client, paper, attempt: summary, onDone}: SheetProps & {
-  attempt?: AttemptSummary; onDone: () => void
+  attempt: AttemptSummary; onDone: () => void
 }) {
-  const {attempt, failed} = useAttempt(client, summary?.id);
-  const [keys, setKeys] = useState<string[]>();
-  const [keyError, setKeyError] = useState(false);
+  const {attempt, failed} = useAttempt(client, summary.id);
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  useEffect(() => {
-    let cancelled = false;
-    void client.from("practice_test_keys").select("answers").eq("test_id", paper.id).single().then(({data, error}) => {
-      if (cancelled) return;
-      if (error) setKeyError(true);
-      else setKeys(data.answers);
-    });
-    return () => { cancelled = true; };
-  }, [client, paper.id]);
-
   const marks = paper.questions.map((q, i) => edits[i] ?? String(attempt?.marks[i] ?? ""));
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -187,22 +175,20 @@ export function MarkSheet({client, paper, attempt: summary, onDone}: SheetProps 
 
   return <form className="test-panel test-sheet" onSubmit={save}>
     <header>
-      <h2>{summary ? "Mark answers" : "Answer key"}</h2>
-      {summary && <p>{attemptDate(summary)} · {summary.id.slice(0, 8)}</p>}
+      <h2>Mark answers</h2>
+      <p>{attemptDate(summary)} · {summary.id.slice(0, 8)}</p>
     </header>
-    {failed || keyError ? <p role="alert">Unable to open the marking sheet. Reopen the test to try again.</p> :
-      !keys || (summary && !attempt) ? <p role="status">Loading marking sheet…</p> :
+    {failed ? <p role="alert">Unable to open the marking sheet. Reopen the test to try again.</p> :
+      !attempt ? <p role="status">Loading marking sheet…</p> :
       <div className="test-inputs">
         {paper.questions.map((q, i) => <div className="test-mark" key={q.label}>
           <strong>{q.label} · {q.topic}</strong>
-          {attempt && <p>{attempt.answers[i] || "Unanswered"}</p>}
-          <small>{q.manual ? "Tutor marked" : "Key · " + keys[i].split("|").join(" or ")}</small>
-          {attempt ? <label><input aria-label={"Marks for " + q.label} type="number" min={0} max={q.marks} required
-            value={marks[i]} disabled={saving} onChange={e => setEdits({...edits, [i]: e.target.value})}/> / {q.marks}</label> :
-            <span>{q.marks} {q.marks === 1 ? "mark" : "marks"}</span>}
+          <p>{attempt.answers[i] || "Unanswered"}</p>
+          <label><input aria-label={"Marks for " + q.label} type="number" min={0} max={q.marks} required
+            value={marks[i]} disabled={saving} onChange={e => setEdits({...edits, [i]: e.target.value})}/> / {q.marks}</label>
         </div>)}
       </div>}
-    {attempt && keys && <footer>
+    {attempt && <footer>
       {message && <p role="alert">{message}</p>}
       <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save marks"}</Button>
     </footer>}
