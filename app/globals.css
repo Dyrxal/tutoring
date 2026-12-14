@@ -1091,11 +1091,29 @@
   display: grid;
   gap: 8px;
   width: 100%;
-  text-align: left;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
 }
 
-.tutor-student-link:hover {
+.tutor-student-grid > .student-card:has(.tutor-student-link:hover) {
   border-color: var(--primary);
+}
+
+.tutor-student-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.tutor-student-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 
 .tutor-student-courses {

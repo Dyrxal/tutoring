@@ -1,11 +1,11 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 import {StudentAvatar} from "./StudentAvatar";
 import {TutorHomeworkWorkspace} from "./NextTasks";
 import {answeredLessonQuestions,assignmentDeadline,automaticNextTask,extraTaskItems,type ExtraTask} from "./next-tasks";
-import {activeTutorTasks,focusedAttempts,groupRows,lessonProgress,questionIndex,type QuestionIndexRow} from "./workspace-data";
+import {activeTutorTasks,focusedAttempts,groupRows,lessonProgress,questionIndex,myStudents,setMyStudent,type QuestionIndexRow} from "./workspace-data";
 import type {TaskCourse,TaskAttempt} from "./next-tasks";
 
 type Student={id:string;role:string;full_name?:string|null;email:string;avatar_key?:string|null;review_timezone?:string|null};
@@ -14,8 +14,9 @@ type LessonProgress={student_id:string;lesson_id:string;completed_at?:string|nul
 type Props={students:Student[];courses:TaskCourse[];enrolments:Enrolment[];db:SupabaseClient|null;userId:string;enrol:(student:string,course:string)=>void};
 type Details={index:QuestionIndexRow[];attempts:TaskAttempt[];progress:LessonProgress[]};
 type RosterDetails=Details&{tasks:ExtraTask[]};
-type Filter="All students"|"Due next class"|"Overdue"|"Needs follow-up";
-const filters:Filter[]=["All students","Due next class","Overdue","Needs follow-up"];
+const homeworkFilters=["Due next class","Overdue","Needs follow-up"] as const;
+type HomeworkFilter=(typeof homeworkFilters)[number];
+type ListStatus="loading"|"ready"|"error";
 const lessons=(course:TaskCourse)=>course.modules.flatMap(chapter=>chapter.lessons);
 const displayName=(student:Student)=>process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&student.id==="e1111111-1111-4111-8111-111111111112"?"Alex Ngo":student.full_name||student.email;
 
@@ -35,7 +36,13 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
  const [tab,setTab]=useState<"Homework"|"Courses">("Homework");
  const [enrolOpen,setEnrolOpen]=useState(false);
  const [courseId,setCourseId]=useState("");
- const [filter,setFilter]=useState<Filter>("All students");
+ const [onlyMine,setOnlyMine]=useState(false);
+ const [filter,setFilter]=useState<HomeworkFilter|null>(null);
+ const [myStudentIds,setMyStudentIds]=useState<Set<string>>(()=>new Set());
+ const [listStatus,setListStatus]=useState<ListStatus>(db?"loading":"ready");
+ const [listRevision,setListRevision]=useState(0);
+ const [listChanges,setListChanges]=useState<Record<string,{saving?:boolean;error?:string}>>({});
+ const savingStudents=useRef(new Set<string>());
  const [revision,setRevision]=useState(0);
  const [roster,setRoster]=useState<{revision:number;data?:RosterDetails;error?:string}>();
  const [details,setDetails]=useState<{studentId:string;scope:string;data?:Details;error?:string}>();
@@ -45,6 +52,35 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
  const studentScope=JSON.stringify([revision,studentLessonIds]);
  const activeRoster=roster?.revision===revision?roster:undefined;
  const activeDetails=details?.studentId===studentId&&details.scope===studentScope?details:undefined;
+
+ useEffect(()=>{
+  if(!db)return;
+  let active=true;
+  void myStudents(db,userId).then(ids=>{
+   if(active){setMyStudentIds(ids);setListStatus("ready")}
+  }).catch(()=>{if(active)setListStatus("error")});
+  return()=>{active=false};
+ },[db,userId,listRevision]);
+
+ async function changeMyStudent(id:string,add:boolean){
+  if(listStatus!=="ready"||savingStudents.current.has(id))return;
+  savingStudents.current.add(id);
+  setListChanges(current=>({...current,[id]:{saving:true}}));
+  try{
+   if(db)await setMyStudent(db,userId,id,add);
+   setMyStudentIds(current=>{
+    const updated=new Set(current);
+    if(add)updated.add(id);
+    else updated.delete(id);
+    return updated;
+   });
+   setListChanges(current=>({...current,[id]:{}}));
+  }catch{
+   setListChanges(current=>({...current,[id]:{error:"Could not save. Try again."}}));
+  }finally{
+   savingStudents.current.delete(id);
+  }
+ }
 
  useEffect(()=>{
   if(!db||studentId)return;
@@ -78,45 +114,65 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
   const attempts=groupRows(data?.attempts??[],row=>row.student_id);
   const progress=groupRows(data?.progress??[],row=>row.student_id);
   const indexedCourses=includeIndex(courses,data?.index??[]);
-  const rows=students.flatMap(row=>{
+  const shownStudents=onlyMine?students.filter(row=>myStudentIds.has(row.id)):students;
+  const rows=shownStudents.flatMap(row=>{
    const enrolled=enrolledCourses(indexedCourses,enrolments,row.id);
    const assigned=extraTaskItems(taskRows.get(row.id)??[],row.id,enrolled,
     (progress.get(row.id)??[]).filter(item=>item.completed_at).map(item=>item.lesson_id),undefined,answeredLessonQuestions(row.id,attempts.get(row.id)??[])).filter(item=>!item.completed);
    const groups=groupRows(assigned,item=>JSON.stringify([item.row.assigned_at,item.row.assigned_by]));
-   const matches={
-    "All students":true,
-    "Due next class":assigned.some(item=>item.row.due_next_class),
-    "Overdue":assigned.some(item=>assignmentDeadline(item.row,row.review_timezone??undefined).startsWith("Overdue")),
-    "Needs follow-up":assigned.some(item=>assignmentDeadline(item.row,row.review_timezone??undefined).startsWith("Overdue")||item.answeredCount===0)
-   };
-   return matches[filter]?[{row,enrolled,groups}]:[];
+   const matches=!filter||assigned.some(item=>{
+    if(filter==="Due next class")return item.row.due_next_class;
+    return assignmentDeadline(item.row,row.review_timezone??undefined).startsWith("Overdue")||
+     filter==="Needs follow-up"&&item.answeredCount===0;
+   });
+   return matches?[{row,enrolled,groups}]:[];
   });
   return <>
-   <nav className="tutor-homework-filters" aria-label="Filter students by homework">
-    {filters.map(option=><Button key={option} type="button" variant={filter===option?"default":"outline"} aria-pressed={filter===option}
-     disabled={option!=="All students"&&!!db&&!data} onClick={()=>setFilter(option)}>{option}</Button>)}
-   </nav>
+   <div className="tutor-homework-filters">
+    <div className="tutor-roster-views" role="group" aria-label="Student list">
+     <Button type="button" variant={!onlyMine?"default":"outline"} aria-pressed={!onlyMine} onClick={()=>setOnlyMine(false)}>All students</Button>
+     <Button type="button" variant={onlyMine?"default":"outline"} aria-pressed={onlyMine} onClick={()=>setOnlyMine(true)}>My students</Button>
+    </div>
+    <div className="tutor-roster-status" role="group" aria-label="Filter by homework status">
+     {homeworkFilters.map(option=><Button key={option} type="button" variant={filter===option?"default":"outline"} aria-pressed={filter===option}
+      disabled={!!db&&!data} onClick={()=>setFilter(filter===option?null:option)}>{option}</Button>)}
+    </div>
+   </div>
    {filter==="Needs follow-up"&&<p className="muted">Shows students with overdue or unstarted homework.</p>}
+   {onlyMine&&listStatus==="loading"&&<p role="status">Loading My students…</p>}
+   {listStatus==="error"&&<p role="alert">My students could not be loaded. <Button variant="outline" onClick={()=>{setListStatus("loading");setListRevision(value=>value+1)}}>Try again</Button></p>}
    {db&&!activeRoster&&<p role="status">Loading homework summaries…</p>}
    {activeRoster?.error&&<p role="alert">Homework summaries could not be loaded. <Button variant="outline" onClick={()=>setRevision(value=>value+1)}>Try again</Button></p>}
-   {data&&!rows.length&&<p>No students match this filter.</p>}
+   {onlyMine&&listStatus==="ready"&&!shownStudents.length
+    ?<p>Add students from <strong>All students</strong> to see them here.</p>
+    :filter&&(!db||data)&&shownStudents.length>0&&!rows.length&&<p>No students match this filter.</p>}
    <div className="tutor-student-grid">
     {rows.map(({row,enrolled,groups})=>{
      const name=displayName(row);
-     return <button type="button" className="student-card tutor-student-link" key={row.id} onClick={()=>{
-      setStudentId(row.id);setTab("Homework");setEnrolOpen(false);setCourseId("");
-     }}>
-      <span className="student-name"><StudentAvatar avatarKey={row.avatar_key} name={name}/><strong>{name}</strong></span>
-      <span className="tutor-student-courses">{enrolled.map(course=>course.title).join(" · ")||"No courses enrolled"}</span>
-      {data&&(groups.size?<span className="roster-assignment-summary">
-       {[...groups].map(([key,items])=>{
-        const first=items[0];
-        const remaining=items.reduce((total,item)=>total+Math.max(0,item.requiredCount-item.answeredCount),0);
-        const title=items.length===1?first.task.lesson.title:`${first.task.lesson.title} + ${items.length-1} more`;
-        return <span key={key}><strong>{title}</strong> <small>{remaining?remaining+" questions remaining":"Lesson completion pending"} · {assignmentDeadline(first.row,row.review_timezone??undefined)}</small></span>;
-       })}
-      </span>:<small className="muted">No open homework</small>)}
-     </button>;
+     const mine=myStudentIds.has(row.id),change=listChanges[row.id];
+     return <article className="student-card" key={row.id}>
+      <button type="button" className="tutor-student-link" onClick={()=>{
+       setStudentId(row.id);setTab("Homework");setEnrolOpen(false);setCourseId("");
+      }}>
+       <span className="student-name"><StudentAvatar avatarKey={row.avatar_key} name={name}/><strong>{name}</strong></span>
+       <span className="tutor-student-courses">{enrolled.map(course=>course.title).join(" · ")||"No courses enrolled"}</span>
+       {data&&(groups.size?<span className="roster-assignment-summary">
+        {[...groups].map(([key,items])=>{
+         const first=items[0];
+         const remaining=items.reduce((total,item)=>total+Math.max(0,item.requiredCount-item.answeredCount),0);
+         const title=items.length===1?first.task.lesson.title:`${first.task.lesson.title} + ${items.length-1} more`;
+         return <span key={key}><strong>{title}</strong> <small>{remaining?remaining+" questions remaining":"Lesson completion pending"} · {assignmentDeadline(first.row,row.review_timezone??undefined)}</small></span>;
+        })}
+       </span>:<small className="muted">No open homework</small>)}
+      </button>
+      <div className="tutor-student-actions">
+       <Button type="button" size="sm" variant={mine?"secondary":"outline"} disabled={listStatus!=="ready"||change?.saving}
+        aria-label={mine?`Remove ${name} from My students`:`Add ${name} to My students`} onClick={()=>void changeMyStudent(row.id,!mine)}>
+        {change?.saving?"Saving…":mine?"Remove from My students":"Add to My students"}
+       </Button>
+      </div>
+      {change?.error&&<p className="report-error" role="alert">{change.error}</p>}
+     </article>;
     })}
    </div>
   </>;
