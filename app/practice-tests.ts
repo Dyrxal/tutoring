@@ -64,5 +64,6 @@ export function emailWorking(paper: Paper, attempt: TestAttempt) {
   const subject = paper.title + " – working";
   const body = "Hi,\n\nHere is my working for " + paper.title + ", submitted " + attemptDate(attempt) +
     ".\nReference " + attempt.id.slice(0, 8) + "\n\n";
-  return "mailto:" + paper.working_email + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  const recipient = paper.working_email === "tutor@example.test" ? "" : paper.working_email;
+  return "mailto:" + recipient + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
 }

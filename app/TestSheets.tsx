@@ -142,7 +142,7 @@ export function TestResult({client, paper, id, initial, onRetry}: SheetProps & {
     </section>
     <aside className="test-panel test-pad">
       <h2>Send your working</h2>
-      <p>Attach clear photos of your numbered pages in your email app. Send them to <strong>{paper.working_email}</strong>.</p>
+      <p>Attach clear photos of your numbered pages in your email app. {paper.working_email === "tutor@example.test" ? "Enter your tutor’s address for this sample paper." : <>Send them to <strong>{paper.working_email}</strong>.</>}</p>
       <Button asChild><a href={emailWorking(paper, attempt)}><Mail/> Email my tutor</a></Button>
       <p>Include reference <strong>{attempt.id.slice(0, 8)}</strong> if you compose the email yourself.</p>
       <Button variant="outline" onClick={onRetry}>Retake test</Button>

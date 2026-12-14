@@ -12,6 +12,11 @@ type Props = {client: SupabaseClient; path: string; title: string} & (
 );
 
 async function downloadPdf(client: SupabaseClient, path: string, paper: boolean) {
+  if (paper && path === "demo/number-algebra.pdf" && process.env.NEXT_PUBLIC_LMS_TARGET === "preview") {
+    const response = await fetch("/number-algebra.pdf");
+    if (!response.ok) throw new Error("Sample paper unavailable");
+    return response.blob();
+  }
   const {data, error} = await client.storage.from(paper ? "practice-tests" : "lesson-resources").download(path);
   if (error || !data) throw new Error("Unable to open this document");
   return data;
