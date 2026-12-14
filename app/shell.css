@@ -12,7 +12,8 @@
  .homework-question-deck .question-deck-footer button{min-height:44px}
 }
 
-.tutor-homework-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tutor-homework-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:16px}
+.tutor-roster-views,.tutor-roster-status{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .roster-assignment-summary{display:grid;gap:6px}
 .roster-assignment-summary>span,.roster-assignment-summary small{display:block}
 .roster-assignment-summary small{color:var(--muted-foreground)}

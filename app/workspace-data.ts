@@ -70,6 +70,20 @@ export function activeTutorTasks(client:SupabaseClient){
   .order("assigned_at").order("sort_order").order("id").range(from,to));
 }
 
+export async function myStudents(client:SupabaseClient,tutorId:string){
+ const rows=await listRows<{student_id:string}>((from,to)=>client.from("tutor_students").select("student_id")
+  .eq("tutor_id",tutorId).order("student_id").range(from,to));
+ return new Set(rows.map(row=>row.student_id));
+}
+
+export async function setMyStudent(client:SupabaseClient,tutorId:string,studentId:string,add:boolean){
+ const list=client.from("tutor_students");
+ const {error}=await (add
+  ?list.upsert({tutor_id:tutorId,student_id:studentId},{onConflict:"tutor_id,student_id",ignoreDuplicates:true})
+  :list.delete().eq("tutor_id",tutorId).eq("student_id",studentId));
+ if(error)throw new Error(error.message);
+}
+
 export function lessonProgress(client:SupabaseClient,studentId?:string,lessonIds?:string[]){
  return idsInBatches(lessonIds,ids=>{
   let query=client.from("lesson_progress").select("student_id,lesson_id,completed_at,last_accessed_at");
