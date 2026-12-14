@@ -1,0 +1,68 @@
+import type {SupabaseClient} from "@supabase/supabase-js";
+import {listRows} from "./workspace-data";
+
+export type TestQuestion = {label: string; topic: string; marks: number; manual: boolean};
+export type Paper = {
+  id: string;
+  course_id: string;
+  title: string;
+  pdf_path: string;
+  working_email: string;
+  questions: TestQuestion[];
+};
+export type AttemptSummary = {
+  id: string;
+  student_id: string;
+  test_id: string;
+  submitted_at: string;
+  score: number | null;
+};
+export type TestAttempt = AttemptSummary & {
+  answers: string[];
+  marks: (number | null)[];
+  topics: {topic: string; score: number; total: number; pending: number}[];
+  reviewed_at: string | null;
+};
+export type TestCourse = {id: string; title: string};
+
+export function totalMarks(paper: Paper) {
+  return paper.questions.reduce((sum, item) => sum + item.marks, 0);
+}
+
+export function attemptDate(attempt: AttemptSummary) {
+  return new Date(attempt.submitted_at).toLocaleString("en-AU", {dateStyle: "medium", timeStyle: "short"});
+}
+
+export function draftKey(student: string, paper: Paper) {
+  return "practice-test:" + student + ":" + paper.id;
+}
+
+export function readDraft(key: string, paper: Paper) {
+  try {
+    const draft = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (typeof draft?.id === "string" && Array.isArray(draft.answers) &&
+      draft.answers.length === paper.questions.length && draft.answers.every((a: unknown) => typeof a === "string")) {
+      return draft as {id: string; answers: string[]};
+    }
+  } catch { /* Storage may be unavailable in private browsing. */ }
+}
+
+export async function loadTests(client: SupabaseClient, studentId?: string) {
+  const [papers, history] = await Promise.all([
+    listRows<Paper>((from, to) => client.from("practice_tests").select("*")
+      .order("published_at", {ascending: false}).order("id").range(from, to)),
+    listRows<AttemptSummary>((from, to) => {
+      const query = client.from("practice_test_attempts").select("id,test_id,student_id,submitted_at,score");
+      return (studentId ? query.eq("student_id", studentId) : query)
+        .order("submitted_at", {ascending: false}).order("id").range(from, to);
+    }),
+  ]);
+  return {papers, history};
+}
+
+export function emailWorking(paper: Paper, attempt: TestAttempt) {
+  const subject = paper.title + " – working";
+  const body = "Hi,\n\nHere is my working for " + paper.title + ", submitted " + attemptDate(attempt) +
+    ".\nReference " + attempt.id.slice(0, 8) + "\n\n";
+  return "mailto:" + paper.working_email + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+}
