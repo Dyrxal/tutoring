@@ -9,7 +9,7 @@ import {
   attemptDate, draftKey, loadTests, readDraft, totalMarks,
   type AttemptSummary, type Paper, type TestAttempt, type TestCourse
 } from "./practice-tests";
-import {AnswerSheet, MarkSheet, TestResult} from "./TestSheets";
+import {AnswerSheet, MarkSheet, PaperEmail, TestResult} from "./TestSheets";
 import {DrivePaper, TutorFolder} from "./TestDrive";
 import "./practice-tests.css";
 
@@ -80,6 +80,15 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
       </div>
       {studentResult ? <TestResult client={client} paper={paper} id={studentResult.id} initial={saved}
         onRetry={() => open({paper})}/> : <>
+        {!tutor && <section className="test-panel test-pad test-instructions">
+          <h2>Show all working on paper</h2>
+          <p><strong>Answering online?</strong> Submit your final answers here for tutor review. Then email your tutor photos or scans of every page of working.</p>
+          <details>
+            <summary><span>Doing the whole test on paper?</span><ChevronDown size={16}/></summary>
+            <p>Email your tutor all answers and working together. You can skip the online answer sheet.</p>
+            <PaperEmail paper={paper}/>
+          </details>
+        </section>}
         {!previewOnly && <div className="test-switch">
           <Button variant={showSheet ? "outline" : "default"} aria-pressed={!showSheet} onClick={() => setShowSheet(false)}>Paper</Button>
           <Button variant={showSheet ? "default" : "outline"} aria-pressed={showSheet} onClick={() => setShowSheet(true)}>
@@ -105,7 +114,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
       <div className="heading">
         <span className="eyebrow">{tutor ? "TUTOR WORKSPACE" : "STUDENT WORKSPACE"}</span>
         <h1>Practice tests</h1>
-        <p>{tutor ? "Publish papers to a course and review student answers." : "Read on screen or print the paper. Submit your answers here."}</p>
+        <p>{tutor ? "Publish papers to a course and review student answers." : "Answer online or on paper. Either way, do all working on paper and email it to your tutor."}</p>
       </div>
       {tutor && <div className="test-row">
         <TutorFolder client={client} editable/>

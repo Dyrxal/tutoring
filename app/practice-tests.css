@@ -89,7 +89,9 @@
 .test-results summary { padding: 16px 0 0; text-decoration: underline; }
 .test-answer { margin-top: 10px; }
 .test-answer span { white-space: pre-wrap; }
-.test-results aside p { margin-block: 14px; }
+.test-results aside p, .test-instructions p { margin-block: 12px; overflow-wrap: anywhere; }
+.test-instructions { margin-bottom: 16px; border-inline-start: 4px solid var(--primary); }
+.test-instructions summary { padding: 12px 0 0; }
 .test-editor fieldset { min-width: 0; }
 .test-editor .test-panel { margin-bottom: 18px; }
 .test-editor .test-panel p { margin: 8px 0 14px; }
@@ -99,6 +101,7 @@
 .test-edit-row { grid-template-columns: 85px 1fr 90px auto; align-items: end; gap: 12px; padding-block: 14px; border-top: 1px solid var(--border); }
 .test-editor .test-row { margin-top: 12px; }
 @container (max-width: 785px) {
+  .test-results aside { grid-row: 1; }
   .test-results, .test-desk, .test-fields { grid-template-columns: 100%; }
   .test-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
   .test-desk[data-sheet="false"] .test-sheet, .test-desk[data-sheet="true"] .test-paper { display: none; }

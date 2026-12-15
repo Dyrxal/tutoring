@@ -9,6 +9,15 @@ import {
 
 type SheetProps = {client: SupabaseClient; paper: Paper};
 
+export function PaperEmail({paper, attempt}: {paper: Paper; attempt?: TestAttempt}) {
+  return <>
+    <p>Attach clear photos or scans of every numbered page in your email app. {paper.working_email === "tutor@example.test" ? "Enter your tutor’s email address." : <>Check that <strong>{paper.working_email}</strong> is your tutor’s address before sending.</>}</p>
+    <Button asChild variant={attempt ? "default" : "outline"}>
+      <a href={emailWorking(paper, attempt)}><Mail/> {attempt ? "Email my working" : "Email my completed test"}</a>
+    </Button>
+  </>;
+}
+
 export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetProps & {
   studentId: string; history: AttemptSummary[]; onSaved: (attempt: TestAttempt) => void
 }) {
@@ -68,7 +77,7 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
     <header className="test-row">
       <h2>Answer sheet</h2><span>{completed} of {draft.answers.length} answered</span>
       <progress value={completed} max={draft.answers.length} aria-label="Parts answered"/>
-      <p>Use the question numbers on the paper. Email photos of your working after you submit.</p>
+      <p>Enter final answers here. Do all working on paper, number each question and email every page to your tutor after submitting.</p>
     </header>
     <div className="test-inputs">
       {paper.questions.map((q, index) => {
@@ -89,7 +98,7 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
         completed > 0 && <p>Draft saved on this device</p>}
       {error && <p role="alert">Submission unconfirmed. Retry to check and save these answers.</p>}
       {confirm ? <>
-        <p role="status">{missing ? `${missing} unanswered. ` : ""}Submit now? You can take the test again, but this attempt will be final.</p>
+        <p role="status">{missing ? `${missing} unanswered. ` : ""}This submission is final. You still need to email your handwritten working to your tutor.</p>
         <div className="test-actions">
           <Button variant="outline" disabled={saving} onClick={() => setConfirm(false)}>Go back</Button>
           <Button disabled={saving} onClick={submit}>{saving ? "Saving…" : error ? "Retry submission" : "Confirm submission"}</Button>
@@ -141,9 +150,9 @@ export function TestResult({client, paper, id, initial, onRetry}: SheetProps & {
       </details>
     </section>
     <aside className="test-panel test-pad">
-      <h2>Send your working</h2>
-      <p>Attach clear photos of your numbered pages in your email app. {paper.working_email === "tutor@example.test" ? "Enter your tutor’s address for this sample paper." : <>Send them to <strong>{paper.working_email}</strong>.</>}</p>
-      <Button asChild><a href={emailWorking(paper, attempt)}><Mail/> Email my tutor</a></Button>
+      <h2>Answers saved. Email your working.</h2>
+      <p>Skip this step if you’ve already sent your working for this attempt.</p>
+      <PaperEmail paper={paper} attempt={attempt}/>
       <p>Include reference <strong>{attempt.id.slice(0, 8)}</strong> if you compose the email yourself.</p>
       <Button variant="outline" onClick={onRetry}>Retake test</Button>
     </aside>
