@@ -61,9 +61,10 @@ export async function loadTests(client: SupabaseClient, studentId?: string) {
   return {papers, history};
 }
 
-export function emailWorking(paper: Paper, attempt: TestAttempt) {
-  const subject = paper.title + " – working";
-  const body = "Hi,\n\nHere is my working for " + paper.title + ", submitted " + attemptDate(attempt) +
-    ".\nReference " + attempt.id.slice(0, 8) + "\n\n";
+export function emailWorking(paper: Paper, attempt?: TestAttempt) {
+  const subject = paper.title + (attempt ? " – working" : " – completed paper");
+  const body = attempt ? "Hi,\n\nHere is my working for " + paper.title + ", submitted " + attemptDate(attempt) +
+    ".\nReference " + attempt.id.slice(0, 8) + "\n\n" :
+    "Hi,\n\nI completed " + paper.title + " on paper. My answers and working are attached.\n\n";
   return "mailto:" + paper.working_email + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
 }
