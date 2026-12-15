@@ -1,7 +1,8 @@
 import {useRef, useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {Plus, Trash2} from "lucide-react";
+import {ExternalLink, Plus, Trash2} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {driveLink} from "./test-drive";
 import type {TestCourse} from "./practice-tests";
 
 type Props = {
@@ -16,6 +17,10 @@ type Props = {
 export default function PublishTest({client, userId, email, courses, initialCourse, onPublished}: Props) {
   const [course, setCourse] = useState(initialCourse || courses[0].id);
   const [rows, setRows] = useState([{label: "1", topic: "", marks: "1"}]);
+  const [source, setSource] = useState("drive");
+  const [link, setLink] = useState("");
+  const [driveId, setDriveId] = useState(() => crypto.randomUUID());
+  const drive = source === "drive" ? driveLink(link) : null;
   const [pdf, setPdf] = useState<{id: string; file: File}>();
   const uploadedId = useRef("");
   const [error, setError] = useState("");
@@ -27,7 +32,11 @@ export default function PublishTest({client, userId, email, courses, initialCour
 
   async function publish(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !pdf) return;
+    if (saving) return;
+    if (source === "drive" && !drive) {
+      setError("Paste a Google Drive link to the student PDF or its folder.");
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const title = String(form.get("title")).trim();
     const address = String(form.get("email")).trim();
@@ -49,27 +58,37 @@ export default function PublishTest({client, userId, email, courses, initialCour
     }
     setSaving(true);
     setError("");
-    const {file, id} = pdf;
     try {
-      if (file.size > 10 * 1024 * 1024 || file.type !== "application/pdf" || !(await file.slice(0, 5).text()).startsWith("%PDF-")) {
-        setError("Choose a PDF up to 10 MB.");
-        return;
-      }
-      if (uploadedId.current !== id) {
-        const {error} = await client.storage.from("practice-tests").upload(userId + "/" + id + ".pdf", file);
-        if (error && Number(error.statusCode) !== 409) {
-          setError("The PDF upload failed. Check your connection and try again.");
+      let id = driveId;
+      if (!drive) {
+        if (!pdf) return;
+        id = pdf.id;
+        const file = pdf.file;
+        if (file.size > 10 * 1024 * 1024 || file.type !== "application/pdf" || !(await file.slice(0, 5).text()).startsWith("%PDF-")) {
+          setError("Choose a PDF up to 10 MB.");
           return;
         }
-        uploadedId.current = id;
+        if (uploadedId.current !== id) {
+          const {error} = await client.storage.from("practice-tests").upload(userId + "/" + id + ".pdf", file);
+          if (error && Number(error.statusCode) !== 409) {
+            setError("The PDF upload failed. Check your connection and try again.");
+            return;
+          }
+          uploadedId.current = id;
+        }
       }
       const {error} = await client.rpc("publish_practice_test", {
-        p_id: id, p_course: course, p_title: title, p_email: address, p_questions: questions
+        p_id: id, p_course: course, p_title: title, p_email: address, p_questions: questions,
+        ...(drive && {p_drive_url: drive.url})
       });
+      if (error?.message.includes("tutor folder cannot")) {
+        setError("That is the shared tutor folder. Choose a student paper or folder.");
+        return;
+      }
       if (error && error.code !== "23505") throw error;
       onPublished(course);
     } catch {
-      setError("Publication unconfirmed. Retry with this file to avoid creating a second test.");
+      setError("Publication unconfirmed. Retry with the same paper to avoid creating a second test.");
     } finally {
       setSaving(false);
     }
@@ -86,11 +105,24 @@ export default function PublishTest({client, userId, email, courses, initialCour
           {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
         </select></label>
         <label>Test title<input name="title" placeholder="e.g. Chapter 2 – Linear equations" required maxLength={140}/></label>
-        <label>Student paper · PDF up to 10 MB<input type="file" accept="application/pdf" required onChange={e => {
+        <label>Tutor email for working<input name="email" type="email" defaultValue={email} maxLength={254} required/></label>
+        <label>Student paper<select value={source} onChange={e => { setSource(e.target.value); setError(""); }}>
+          <option value="drive">Google Drive link</option>
+          <option value="upload">Upload PDF</option>
+        </select></label>
+        {source === "drive" ? <div className="test-drive-source">
+          <label>Student PDF or folder link
+            <input type="url" placeholder="https://drive.google.com/…" value={link} required
+              onChange={e => { setLink(e.target.value); setDriveId(crypto.randomUUID()); setError(""); }}/>
+          </label>
+          <p>In Drive, choose “Anyone with the link” and “Viewer”. A folder shares every file inside it.</p>
+          {drive && <a href={drive.url} target="_blank" rel="noopener noreferrer">
+            Check student {drive.folder ? "folder" : "paper"} <ExternalLink size={15}/>
+          </a>}
+        </div> : <label className="test-drive-source">Student PDF · up to 10 MB<input type="file" accept="application/pdf" required onChange={e => {
           const file = e.target.files?.[0];
           setPdf(file ? {file, id: crypto.randomUUID()} : undefined);
-        }}/></label>
-        <label>Tutor email for working<input name="email" type="email" defaultValue={email} maxLength={254} required/></label>
+        }}/></label>}
       </div>
       <section className="test-panel test-pad">
         <h2>Question parts</h2>
