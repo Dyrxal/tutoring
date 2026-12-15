@@ -10,6 +10,7 @@ import {
   type AttemptSummary, type Paper, type TestAttempt, type TestCourse
 } from "./practice-tests";
 import {AnswerSheet, MarkSheet, TestResult} from "./TestSheets";
+import {DrivePaper, TutorFolder} from "./TestDrive";
 import "./practice-tests.css";
 
 const PdfViewer = lazy(() => import("./PdfViewer"));
@@ -68,7 +69,10 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
     const studentResult = !tutor && (attempt || saved);
     const previewOnly = tutor && !attempt;
     return <div className="test-workspace">
-      {back}
+      <div className="test-row test-paper-nav">
+        {back}
+        {tutor && <TutorFolder client={client}/>}
+      </div>
       <div className="heading">
         <span className="eyebrow">{courseNames.get(paper.course_id)}</span>
         <h1>{paper.title}</h1>
@@ -83,9 +87,10 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
           </Button>
         </div>}
         <div className={previewOnly ? "test-preview" : "test-desk"} data-sheet={showSheet}>
-          <Suspense fallback={<p role="status">Loading paper…</p>}>
-            <PdfViewer key={paper.id} client={client} path={paper.pdf_path} title={paper.title} paper/>
-          </Suspense>
+          {paper.drive_url ? <DrivePaper url={paper.drive_url} title={paper.title}/> :
+            paper.pdf_path ? <Suspense fallback={<p role="status">Loading paper…</p>}>
+              <PdfViewer key={paper.id} client={client} path={paper.pdf_path} title={paper.title} paper/>
+            </Suspense> : <p role="alert">Paper unavailable. Please contact your tutor.</p>}
           {tutor && attempt && <MarkSheet client={client} paper={paper} attempt={attempt} onDone={() => open("library")}/>}
           {!tutor && <AnswerSheet client={client} paper={paper} studentId={userId} history={catalogue?.history ?? []} onSaved={result => open({paper, saved: result})}/>}
         </div>
@@ -102,7 +107,10 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
         <h1>Practice tests</h1>
         <p>{tutor ? "Publish papers to a course and review student answers." : "Read on screen or print the paper. Submit your answers here."}</p>
       </div>
-      {tutor && <Button disabled={!courses.length} onClick={() => open("create")}><Plus/> Add test</Button>}
+      {tutor && <div className="test-row">
+        <TutorFolder client={client} editable/>
+        <Button disabled={!courses.length} onClick={() => open("create")}><Plus/> Add test</Button>
+      </div>}
     </div>
     {courses.length > 1 && <select className="test-filter" aria-label="Filter by course" value={courseId} onChange={e => setCourseId(e.target.value)}>
       <option value="">All courses</option>

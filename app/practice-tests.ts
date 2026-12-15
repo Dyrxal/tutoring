@@ -6,7 +6,8 @@ export type Paper = {
   id: string;
   course_id: string;
   title: string;
-  pdf_path: string;
+  pdf_path: string | null;
+  drive_url: string | null;
   working_email: string;
   questions: TestQuestion[];
 };
