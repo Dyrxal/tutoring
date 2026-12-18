@@ -1,9 +1,10 @@
 import {useEffect, useRef, useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {Mail} from "lucide-react";
+import MathText from "./MathText";
+import {ChevronLeft, ChevronRight, Mail} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {
-  attemptDate, draftKey, emailWorking, readDraft, totalMarks,
+  attemptDate, draftKey, emailWorking, hasPrompts, readDraft, totalMarks,
   type AttemptSummary, type Paper, type TestAttempt
 } from "./practice-tests";
 
@@ -73,13 +74,62 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
     }
   }
 
+  const inline = hasPrompts(paper);
+  const starts = paper.questions.flatMap((q,i) => q.display?.stem !== undefined ? [i] : []);
+  const [current, setCurrent] = useState(() => Math.max(0, starts.findIndex((start,i) =>
+    draft.answers.slice(start, starts[i+1]).some(a => !a.trim()))));
+  const deck = useRef<HTMLDivElement>(null);
+  function select(index: number) {
+    setCurrent(index);
+    setConfirm(false);
+    deck.current?.scrollIntoView({block: "start"});
+  }
+  const start = starts[current];
+  const setup = paper.questions[start]?.display;
+
   return <section className="test-panel test-sheet" aria-label="Answer sheet">
     <header className="test-row">
       <h2>Answer sheet</h2><span>{completed} of {draft.answers.length} answered</span>
       <progress value={completed} max={draft.answers.length} aria-label="Parts answered"/>
       <p>Enter final answers here. Do all working on paper, number each question and email every page to your tutor after submitting.</p>
     </header>
-    <div className="test-inputs">
+    {inline && setup ? <div ref={deck} className="question-deck test-deck">
+      <div className="question-deck-header">
+        <nav className="question-deck-nav" aria-label="Jump to question">
+          {starts.map((offset,i) => {
+            const done = draft.answers.slice(offset,starts[i+1]).every(a => a.trim());
+            return <button key={offset} type="button" data-kind="core" data-done={done}
+              aria-label={`Question ${i+1}, ${done ? "answered" : "incomplete"}`}
+              aria-current={i === current ? "step" : undefined} onClick={() => select(i)}>
+              <span>{i+1}</span>
+            </button>;
+          })}
+        </nav>
+      </div>
+      <div className="question-deck-card" key={start}>
+        <h3 aria-live="polite">Question {current+1}{setup.extension && " · Extension"}
+          {setup.calculator !== undefined && <small> · {setup.calculator ? "Calculator allowed" : "No calculator"}</small>}
+        </h3>
+        {setup.stem && <MathText text={setup.stem}/>}
+        {paper.questions.slice(start,starts[current+1]).map((q,j) => {
+          const i = start+j;
+          const {prompt,table,ratio} = q.display!;
+          return <div key={q.label} className="short-answer-form test-part">
+            {table && <table><thead><tr>{table[0].map(cell => <th key={cell}>{cell}</th>)}</tr></thead>
+              <tbody>{table.slice(1).map(row => <tr key={row[0]}>{row.map((cell,k) => <td key={k}>{cell}</td>)}</tr>)}</tbody></table>}
+            <label htmlFor={`part-${i}`}><strong>{q.label}</strong> <MathText text={prompt}/> <small>({q.marks} {q.marks === 1 ? "mark" : "marks"})</small></label>
+            {ratio && <figure><div>{ratio.map((v,k) => <span key={k}>{v}</span>)}</div>
+              <figcaption>B = blue paint, W = white paint. Each box represents one equal part.</figcaption></figure>}
+            <div><input id={`part-${i}`} placeholder="Type your answer" autoComplete="off" maxLength={1000}
+              value={draft.answers[i]} disabled={saving} onChange={e => change(i,e.target.value)}/></div>
+          </div>;
+        })}
+      </div>
+      <div className="question-deck-footer">
+        {current > 0 && <Button variant="outline" onClick={() => select(current-1)}><ChevronLeft/> Previous question</Button>}
+        {current+1 < starts.length && <Button variant="outline" onClick={() => select(current+1)}>Next question <ChevronRight/></Button>}
+      </div>
+    </div> : <div className="test-inputs">
       {paper.questions.map((q, index) => {
         const props = {
           value: draft.answers[index], disabled: saving, maxLength: 1000,
@@ -92,7 +142,7 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
           <small>{q.marks} {q.marks === 1 ? "mark" : "marks"}</small>
         </label>;
       })}
-    </div>
+    </div>}
     <footer>
       {localError ? <p role="alert">This device could not save your draft. Keep this page open.</p> :
         completed > 0 && <p>Draft saved on this device</p>}
