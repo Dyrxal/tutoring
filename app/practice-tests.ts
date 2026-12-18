@@ -1,7 +1,13 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {listRows} from "./workspace-data";
 
-export type TestQuestion = {label: string; topic: string; marks: number; manual: boolean};
+export type TestQuestion = {label: string; topic: string; marks: number; manual: boolean;
+  display?: {prompt: string; stem?: string; calculator?: boolean; extension?: boolean; table?: string[][]; ratio?: string[]};
+};
+
+export function hasPrompts(paper: Paper) {
+  return paper.questions[0]?.display?.stem !== undefined && paper.questions.every(q => q.display?.prompt);
+}
 export type Paper = {
   id: string;
   course_id: string;

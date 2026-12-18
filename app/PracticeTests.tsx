@@ -6,7 +6,7 @@ import {ArrowLeft, ArrowRight, ChevronDown, FileText, Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {groupRows} from "./workspace-data";
 import {
-  attemptDate, draftKey, loadTests, readDraft, totalMarks,
+  attemptDate, draftKey, hasPrompts, loadTests, readDraft, totalMarks,
   type AttemptSummary, type Paper, type TestAttempt, type TestCourse
 } from "./practice-tests";
 import {AnswerSheet, MarkSheet, PaperEmail, TestResult} from "./TestSheets";
@@ -48,7 +48,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
 
   function open(next: View) {
     setView(next);
-    setShowSheet(false);
+    setShowSheet(!tutor && typeof next === "object" && hasPrompts(next.paper));
     if (next === "library") setCatalogue(undefined);
     setFailed(false);
     window.scrollTo(0, 0);
@@ -67,8 +67,9 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
     const {paper, attempt, saved} = view;
     const student = attempt && names.get(attempt.student_id);
     const studentResult = !tutor && (attempt || saved);
+    const inline = !tutor && hasPrompts(paper);
     const previewOnly = tutor && !attempt;
-    return <div className="test-workspace">
+    return <div className={inline ? "test-workspace test-inline" : "test-workspace"}>
       <div className="test-row test-paper-nav">
         {back}
         {tutor && <TutorFolder client={client}/>}
@@ -90,9 +91,9 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
           </details>
         </section>}
         {!previewOnly && <div className="test-switch">
-          <Button variant={showSheet ? "outline" : "default"} aria-pressed={!showSheet} onClick={() => setShowSheet(false)}>Paper</Button>
+          <Button variant={showSheet ? "outline" : "default"} aria-pressed={!showSheet} onClick={() => setShowSheet(false)}>Full paper</Button>
           <Button variant={showSheet ? "default" : "outline"} aria-pressed={showSheet} onClick={() => setShowSheet(true)}>
-            {tutor ? "Marking" : "Answers"}
+            {tutor ? "Marking" : inline ? "Questions & answers" : "Answers"}
           </Button>
         </div>}
         <div className={previewOnly ? "test-preview" : "test-desk"} data-sheet={showSheet}>
