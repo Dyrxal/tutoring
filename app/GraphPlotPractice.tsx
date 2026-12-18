@@ -72,13 +72,14 @@ function ticks(min:number,max:number,baseStep:number){
  return Array.from({length:Math.floor(max/step)-first+1},(_,i)=>Number(((first+i)*step).toPrecision(10)));
 }
 
-function CoordinateGrid({plot,points,studentCurve,showAnswer,comparison}:{
- plot:GraphPlotSpec;
+export function CoordinateGrid({plot,points,studentCurve,correctCurve,comparison}:{
+ plot:Omit<GraphPlotSpec,"coefficients">;
  points:Point[];
  studentCurve:Polynomial|null;
- showAnswer:boolean;
- comparison:Bounds|null;
+ correctCurve?:Polynomial;
+ comparison?:Bounds|null;
 }){
+ const showAnswer=!!correctCurve;
  const id=useId();
  const [xMin,xMax,yMin,yMax]=useAnimatedBounds(comparison??[...plot.xRange,...plot.yRange]);
  const left=41,right=404,top=16,bottom=262;
@@ -115,7 +116,7 @@ function CoordinateGrid({plot,points,studentCurve,showAnswer,comparison}:{
    <text x={right+9} y={y(0)-6} className="graph-plot-axisName">x</text>
    <text x={x(0)+8} y={top+13} className="graph-plot-axisName">y</text>
    <g clipPath={`url(#${id}-plot)`}>
-    {showAnswer&&<path className="graph-plot-correctCurve" d={path(plot.coefficients)} data-curve="correct"/>}
+    {correctCurve&&<path className="graph-plot-correctCurve" d={path(correctCurve)} data-curve="correct"/>}
     {studentCurve&&<path className="graph-plot-studentCurve" d={path(studentCurve)} data-curve="student"/>}
    </g>
    {points.filter(([px,py])=>px>=xMin&&px<=xMax&&py>=yMin&&py<=yMax).map(([px,py],i)=>
@@ -161,7 +162,7 @@ export default function GraphPlotPractice({plot,result:savedResult,tutor,disable
   return true;
  });
  return <div ref={widget} className="graph-plot-widget" data-graph-plot="true">
-  <CoordinateGrid plot={plot} points={points} studentCurve={curve} showAnswer={tutor||!!result} comparison={comparison}/>
+  <CoordinateGrid plot={plot} points={points} studentCurve={curve} correctCurve={tutor||result?plot.coefficients:undefined} comparison={comparison}/>
   {!result&&outside&&<p className="graph-plot-hint">Some entered points are outside the grid.</p>}
   {!tutor&&!result&&<form className="graph-plot-form" onSubmit={async event=>{
    event.preventDefault();

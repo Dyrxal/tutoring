@@ -3,6 +3,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import MathText from "./MathText";
 import {ChevronLeft, ChevronRight, Mail} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {answered, displayResponse, TestAssets, TestPart, TestTable} from "./TestQuestions";
 import {
   attemptDate, draftKey, emailWorking, hasPrompts, readDraft, totalMarks,
   type AttemptSummary, type Paper, type TestAttempt
@@ -10,11 +11,11 @@ import {
 
 type SheetProps = {client: SupabaseClient; paper: Paper};
 
-export function PaperEmail({paper, attempt}: {paper: Paper; attempt?: TestAttempt}) {
+export function PaperEmail({paper, attempt, studentName}: {paper: Paper; attempt?: TestAttempt; studentName?: string}) {
   return <>
     <p>Attach clear photos or scans of every numbered page in your email app. {paper.working_email === "tutor@example.test" ? "Enter your tutor’s email address." : <>Check that <strong>{paper.working_email}</strong> is your tutor’s address before sending.</>}</p>
     <Button asChild variant={attempt ? "default" : "outline"}>
-      <a href={emailWorking(paper, attempt)}><Mail/> {attempt ? "Email my working" : "Email my completed test"}</a>
+      <a href={emailWorking(paper, attempt, studentName)}><Mail/> {attempt ? "Email my working" : "Email my completed test"}</a>
     </Button>
   </>;
 }
@@ -23,8 +24,9 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
   studentId: string; history: AttemptSummary[]; onSaved: (attempt: TestAttempt) => void
 }) {
   const key = draftKey(studentId, paper);
+  const partCount = paper.questions.length;
   const [draft, setDraft] = useState(() => {
-    const cached = readDraft(key, paper);
+    const cached = readDraft(key, partCount);
     if (cached && !history.some(attempt => attempt.id === cached.id)) return cached;
     return {id: crypto.randomUUID(), answers: paper.questions.map(() => "")};
   });
@@ -38,8 +40,10 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
     return () => { active.current = false; };
   }, []);
   const submitted = useRef(false);
-  const completed = draft.answers.filter(a => a.trim()).length;
-  const missing = draft.answers.length - completed;
+  const answeredParts = paper.questions.map((part, i) => answered(part, draft.answers[i]));
+  const completed = answeredParts.filter(Boolean).length;
+  const missing = partCount - completed;
+  const hasResponses = draft.answers.some(answer => answer.trim());
 
   function change(index: number, value: string) {
     const answers = [...draft.answers];
@@ -64,7 +68,7 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
       }).single<TestAttempt>();
       if (error || !data) throw error;
       try {
-        if (readDraft(key, paper)?.id === draft.id) localStorage.removeItem(key);
+        if (readDraft(key, partCount)?.id === draft.id) localStorage.removeItem(key);
       } catch { /* The server already has the attempt. */ }
       if (active.current) onSaved(data);
     } catch {
@@ -76,9 +80,13 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
 
   const inline = hasPrompts(paper);
   const starts = paper.questions.flatMap((q,i) => q.display?.stem !== undefined ? [i] : []);
-  const [current, setCurrent] = useState(() => Math.max(0, starts.findIndex((start,i) =>
-    draft.answers.slice(start, starts[i+1]).some(a => !a.trim()))));
+  const [current, setCurrent] = useState(() => {
+    const unfinished = starts.findIndex((start,i) => answeredParts.slice(start, starts[i+1]).some(done => !done));
+    return unfinished < 0 ? Math.max(0, starts.length - 1) : unfinished;
+  });
   const deck = useRef<HTMLDivElement>(null);
+  const review = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (confirm) review.current?.focus(); }, [confirm]);
   function select(index: number) {
     setCurrent(index);
     setConfirm(false);
@@ -97,32 +105,28 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
       <div className="question-deck-header">
         <nav className="question-deck-nav" aria-label="Jump to question">
           {starts.map((offset,i) => {
-            const done = draft.answers.slice(offset,starts[i+1]).every(a => a.trim());
-            return <button key={offset} type="button" data-kind="core" data-done={done}
-              aria-label={`Question ${i+1}, ${done ? "answered" : "incomplete"}`}
+            const group = answeredParts.slice(offset, starts[i+1]);
+            const status = group.every(Boolean) ? "answered"
+              : draft.answers.slice(offset, starts[i+1]).some(answer => answer.trim()) ? "partial" : "unanswered";
+            return <button key={offset} type="button" data-kind="core" data-status={status}
+              aria-label={`Question ${i+1}, ${status === "partial" ? "partially answered" : status}`}
               aria-current={i === current ? "step" : undefined} onClick={() => select(i)}>
               <span>{i+1}</span>
             </button>;
           })}
         </nav>
       </div>
+      <p className="test-deck-key"><span>✓ Answered</span><span>• Partly answered</span></p>
       <div className="question-deck-card" key={start}>
         <h3 aria-live="polite">Question {current+1}{setup.extension && " · Extension"}
           {setup.calculator !== undefined && <small> · {setup.calculator ? "Calculator allowed" : "No calculator"}</small>}
         </h3>
         {setup.stem && <MathText text={setup.stem}/>}
+        {setup.groupTable && <TestTable rows={setup.groupTable}/>}
+        {setup.groupAssets && <TestAssets items={setup.groupAssets}/>}
         {paper.questions.slice(start,starts[current+1]).map((q,j) => {
           const i = start+j;
-          const {prompt,table,ratio} = q.display!;
-          return <div key={q.label} className="short-answer-form test-part">
-            {table && <table><thead><tr>{table[0].map(cell => <th key={cell}>{cell}</th>)}</tr></thead>
-              <tbody>{table.slice(1).map(row => <tr key={row[0]}>{row.map((cell,k) => <td key={k}>{cell}</td>)}</tr>)}</tbody></table>}
-            <label htmlFor={`part-${i}`}><strong>{q.label}</strong> <MathText text={prompt}/> <small>({q.marks} {q.marks === 1 ? "mark" : "marks"})</small></label>
-            {ratio && <figure><div>{ratio.map((v,k) => <span key={k}>{v}</span>)}</div>
-              <figcaption>B = blue paint, W = white paint. Each box represents one equal part.</figcaption></figure>}
-            <div><input id={`part-${i}`} placeholder="Type your answer" autoComplete="off" maxLength={1000}
-              value={draft.answers[i]} disabled={saving} onChange={e => change(i,e.target.value)}/></div>
-          </div>;
+          return <TestPart key={q.label} part={q} value={draft.answers[i]} disabled={saving} onChange={value => change(i,value)}/>;
         })}
       </div>
       <div className="question-deck-footer">
@@ -145,15 +149,21 @@ export function AnswerSheet({client, paper, studentId, history, onSaved}: SheetP
     </div>}
     <footer>
       {localError ? <p role="alert">This device could not save your draft. Keep this page open.</p> :
-        completed > 0 && <p>Draft saved on this device</p>}
+        hasResponses && <p>Draft saved on this device</p>}
       {error && <p role="alert">Submission unconfirmed. Retry to check and save these answers.</p>}
       {confirm ? <>
-        <p role="status">{missing ? `${missing} unanswered. ` : ""}This submission is final. You still need to email your handwritten working to your tutor.</p>
+        <h3 ref={review} tabIndex={-1}>Review your submission</h3>
+        <p role="status">{missing ? `${missing} parts unanswered or incomplete. ` : ""}This submission is final. You still need to email your handwritten working to your tutor.</p>
+        {inline && <ul className="test-review-list">{paper.questions.map((q,i) => <li key={q.label}>
+          <span>{q.label} · {answeredParts[i] ? "Answered" : draft.answers[i].trim() ? "Incomplete" : "Unanswered"}</span>
+          <Button variant="ghost" size="sm" aria-label={`Edit part ${q.label}`} disabled={saving}
+            onClick={() => select(starts.findLastIndex(offset => offset <= i))}>Edit</Button>
+        </li>)}</ul>}
         <div className="test-actions">
           <Button variant="outline" disabled={saving} onClick={() => setConfirm(false)}>Go back</Button>
           <Button disabled={saving} onClick={submit}>{saving ? "Saving…" : error ? "Retry submission" : "Confirm submission"}</Button>
         </div>
-      </> : <Button disabled={!completed} onClick={() => setConfirm(true)}>Submit answers</Button>}
+      </> : <Button disabled={!hasResponses} onClick={() => setConfirm(true)}>{inline ? "Review answers" : "Submit answers"}</Button>}
     </footer>
   </section>;
 }
@@ -174,16 +184,36 @@ function useAttempt(client: SupabaseClient, id: string, initial?: TestAttempt) {
   return {attempt, failed};
 }
 
-export function TestResult({client, paper, id, initial, onRetry}: SheetProps & {
-  id: string; initial?: TestAttempt; onRetry: () => void
+function SubchapterResults({paper, marks}: {paper: Paper; marks: TestAttempt["marks"]}) {
+  const results = new Map<string, {score: number; total: number; pending: number}>();
+  paper.questions.forEach((q,i) => {
+    if (!q.subchapter) return;
+    const row = results.get(q.subchapter) ?? {score: 0, total: 0, pending: 0};
+    row.total += q.marks;
+    const mark = marks[i];
+    if (mark == null) row.pending += 1;
+    else row.score += mark;
+    results.set(q.subchapter, row);
+  });
+  return results.size > 0 && <details>
+    <summary>Marks by subchapter</summary>
+    {[...results].map(([name,row]) => <div className="test-topic test-row" key={name}>
+      <strong>{name}</strong><span>{row.pending ? `${row.pending} pending` : `${row.score} / ${row.total}`}</span>
+    </div>)}
+  </details>;
+}
+
+export function TestResult({client, paper, id, initial, onRetry, studentName}: SheetProps & {
+  id: string; initial?: TestAttempt; onRetry: () => void; studentName?: string
 }) {
   const {attempt, failed} = useAttempt(client, id, initial);
   const total = totalMarks(paper);
   if (failed) return <p role="alert">Could not load this result. Reopen it from Practice tests.</p>;
   if (!attempt) return <p role="status">Loading result…</p>;
+  const handwritten = attempt.source === "handwritten";
   return <div className="test-results">
     <section className="test-panel test-pad">
-      <small>Submitted {attemptDate(attempt)}</small>
+      <small>{handwritten ? "Handwritten · Recorded " : "Online · Submitted "}{attemptDate(attempt)}</small>
       <h2 className="test-score">{attempt.score === null ? "Awaiting tutor marks" :
         <>{attempt.score} / {total} <span>{Math.round(100 * attempt.score / total)}%</span></>}</h2>
       <h3>Topic breakdown</h3>
@@ -191,19 +221,22 @@ export function TestResult({client, paper, id, initial, onRetry}: SheetProps & {
         <div className="test-row"><strong>{row.topic}</strong><span>{row.pending ? `${row.pending} pending` : `${row.score} / ${row.total}`}</span></div>
         {!row.pending && <progress value={row.score} max={row.total} aria-label={row.topic}/>}
       </div>)}
+      <SubchapterResults paper={paper} marks={attempt.marks}/>
       <details>
-        <summary>Review answers</summary>
+        <summary>{handwritten ? "Review marks by part" : "Review answers"}</summary>
         {paper.questions.map((q, i) => <div key={q.label} className="test-answer">
-          <strong>{q.label}</strong><span>{attempt.answers[i] || "Unanswered"}</span>
+          <strong>{q.label}</strong><span>{handwritten ? q.topic : displayResponse(q, attempt.answers[i]) || "Unanswered"}</span>
           <span>{attempt.marks[i] === null ? "Pending" : `${attempt.marks[i]} / ${q.marks}`}</span>
         </div>)}
       </details>
     </section>
     <aside className="test-panel test-pad">
-      <h2>Answers saved. Email your working.</h2>
-      <p>Skip this step if you’ve already sent your working for this attempt.</p>
-      <PaperEmail paper={paper} attempt={attempt}/>
-      <p>Include reference <strong>{attempt.id.slice(0, 8)}</strong> if you compose the email yourself.</p>
+      {handwritten ? <p>Your tutor recorded these marks from your handwritten paper.</p> : <>
+        <h2>Answers saved. Email your working.</h2>
+        <p>Skip this step if you’ve already sent your working for this attempt.</p>
+        <PaperEmail paper={paper} attempt={attempt} studentName={studentName}/>
+        <p>Include reference <strong>{attempt.id.slice(0, 8)}</strong> if you compose the email yourself.</p>
+      </>}
       <Button variant="outline" onClick={onRetry}>Retake test</Button>
     </aside>
   </div>;
@@ -216,7 +249,8 @@ export function MarkSheet({client, paper, attempt: summary, onDone}: SheetProps 
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const marks = paper.questions.map((q, i) => edits[i] ?? String(attempt?.marks[i] ?? ""));
+  const marks = paper.questions.map((_, i) => edits[i] ?? String(attempt?.marks[i] ?? ""));
+  const handwritten = (attempt?.source ?? summary.source) === "handwritten";
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!attempt || saving) return;
@@ -234,20 +268,22 @@ export function MarkSheet({client, paper, attempt: summary, onDone}: SheetProps 
 
   return <form className="test-panel test-sheet" onSubmit={save}>
     <header>
-      <h2>Mark answers</h2>
-      <p>{attemptDate(summary)} · {summary.id.slice(0, 8)}</p>
+      <h2>{handwritten ? "Edit handwritten marks" : "Mark answers"}</h2>
+      <p>{handwritten ? "Handwritten" : "Online"} · {attemptDate(summary)} · {summary.id.slice(0, 8)}</p>
     </header>
     {failed ? <p role="alert">Unable to open the marking sheet. Reopen the test to try again.</p> :
       !attempt ? <p role="status">Loading marking sheet…</p> :
       <div className="test-inputs">
         {paper.questions.map((q, i) => <div className="test-mark" key={q.label}>
           <strong>{q.label} · {q.topic}</strong>
-          <p>{attempt.answers[i] || "Unanswered"}</p>
+          {q.display?.prompt && <p><MathText text={q.display.prompt}/></p>}
+          {!handwritten && <p>{displayResponse(q, attempt.answers[i]) || "Unanswered"}</p>}
           <label><input aria-label={"Marks for " + q.label} type="number" min={0} max={q.marks} required
             value={marks[i]} disabled={saving} onChange={e => setEdits({...edits, [i]: e.target.value})}/> / {q.marks}</label>
         </div>)}
       </div>}
     {attempt && <footer>
+      <p>Marks entered {marks.reduce((sum, mark) => sum + Number(mark), 0)} / {totalMarks(paper)}</p>
       {message && <p role="alert">{message}</p>}
       <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save marks"}</Button>
     </footer>}

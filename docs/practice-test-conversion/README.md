@@ -1,0 +1,29 @@
+# Practice-test conversion
+
+## Scope and source reconciliation
+
+Drive title searches for CT, KC and expanded names, the source-folder listings and the earlier question audit agree on 54 original student papers with 54 corresponding worked solutions. The previously shared Year 9 Chapter Test 1 student copy is counted once. The local revision of each source PDF matched the current Drive SHA-256 checksum. No separate Year 10 Knowledge Checkpoint turned up in the Year 10 folder or the alternate search. The preview courses use shortened acceptance curricula. The source chapter coverage is tracked independently so the demo uses the correct year course even where a matching chapter lesson is absent.
+
+| Assessment type | Originals |
+| --- | ---: |
+| Year 9 Chapter Tests | 10 |
+| Year 9 Knowledge Checkpoints | 34 |
+| Year 10 Chapter Tests | 10 |
+| Year 10 Knowledge Checkpoints | 0 located |
+
+This is a public code repository. The working inventory with Drive IDs, private solution locations, reviewed question content, original row snapshots and generated SQL lives in the task workspace under `/workspace/work/practice-conversion`. Only student-facing diagram excerpts, scripts and verification metadata belong in Git.
+
+## Import and verification
+
+1. Select up to three papers from the inventory. Match each local PDF SHA-256 to Drive and review each question, table and diagram alongside the same-version worked solutions.
+2. Preserve part labels, mark values, order and calculator conditions. Keep the shared text and diagram with the main question. Set `display.stem` on its first part, even when the stem is empty. Keep both response slots and scoring attached to the original parts. All generated records use manual marking.
+3. Use a dedicated Drive folder and copy the student PDF. Confirm file checksum and folder scope first, then grant Anyone with the link Viewer for the verified copy. Check the download without credentials. Keep worked solution permissions restricted.
+4. Save the existing rows, then generate an idempotent seed with `scripts/prepare-practice-test-batch.py`. The preview course IDs are explicit. Review candidate fixtures, run the generated import and exercise the submission and marking flow within a rolled-back transaction before publishing.
+5. Publish to the preview project and verify the resulting test catalogue, role-specific visibility and asset URLs. Save the batch notes and update the inventory.
+6. For an import rollback, use only its generated SQL with the recorded before snapshot. Existing rows restore their original question JSON if they still match the imported revision. Newly created papers are eligible for removal only if they have no attempts. For papers with attempts, retain their rows and plan a separate visibility change. Drive originals and public student copies are both retained.
+
+## Current checkpoint
+
+Batch 1 includes Year 9 Chapter Tests 1–3. The revised questions cover 42 main questions, 123 answer parts, 180 marks and 17 PDF diagram excerpts, including three handwritten response parts. Year 9 Chapter Test 1 retains its existing assessment ID, course, marks and response alignment. Its metadata snapshot is in the batch publish folder.
+
+The preview database dry run submitted and marked all three papers online and recorded each by hand using rolled-back attempts. The tutor could access each solution reference and the enrolled student could access only the test and own attempts. The signed-out PDF downloads matched the originals.
