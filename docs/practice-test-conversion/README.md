@@ -35,3 +35,9 @@ Cloudflare built commit `a525d97` successfully. The deployed static asset hash m
 ### Batch 2 verification
 
 Year 9 Chapter Tests 4–6 cover 42 main questions, 101 answer parts, 180 marks and 16 diagram excerpts. Chapter 4 includes two assessed plots. Three constructions across the batch use the paper workflow to preserve the skill the original asks students to demonstrate. No mathematical discrepancies were identified against the current student papers and matching solutions. Each of the 42 groups rendered in the LMS and the preview database dry run marked online and handwritten attempts for all three papers. All student Drive copies matched the current source bytes in a signed-out download. Solution references point to restricted source files.
+
+### Batch 3 release
+
+Year 9 Chapter Tests 7–9 cover 42 questions, 106 answer parts and 180 marks. The 14 diagram excerpts include geometry figures and statistics scaffolds. The probability and statistics paper has four fill-in tables. Each paper passed checks against its current source and matching worked solutions. The offline rendering, preview database dry run, signed-out PDF check and asset hash comparisons passed. Chromium rendered every group at 320 px and 1440 px.
+
+The demo tutor form accepts reviewed assessment JSON and allows tutors to type their own prompts and grouping. Legacy PDF and Drive publication paths still work. The new publication overload, tutor marking and data validation passed local PostgreSQL checks, and the form passed a 390 px Chromium check. The existing My Students list records tutors' personal selections. It cannot identify an authoritative mail recipient. Demo source papers open a draft and ask students to enter their tutor's address.
