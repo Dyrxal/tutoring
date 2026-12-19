@@ -31,3 +31,7 @@ The preview database dry run submitted and marked all three papers online and re
 ### Batch 1 release
 
 Cloudflare built commit `a525d97` successfully. The deployed static asset hash matched the workspace crop. All three papers were confirmed in the preview catalogue at 60 marks each, with three restricted tutor-only solution references. Local Chromium checked all 42 groups at 320 px and 1440 px. The broader response workflow passed at nine viewport widths. The Node regression suite passed all 182 tests. The fixture with 55 papers transferred 11,346 bytes of catalogue JSON, down from 1,021,419 bytes. Selected-paper content loads separately. Timings under shared CPU varied between runs.
+
+### Batch 2 verification
+
+Year 9 Chapter Tests 4–6 cover 42 main questions, 101 answer parts, 180 marks and 16 diagram excerpts. Chapter 4 includes two assessed plots. Three constructions across the batch use the paper workflow to preserve the skill the original asks students to demonstrate. No mathematical discrepancies were identified against the current student papers and matching solutions. Each of the 42 groups rendered in the LMS and the preview database dry run marked online and handwritten attempts for all three papers. All student Drive copies matched the current source bytes in a signed-out download. Solution references point to restricted source files.
