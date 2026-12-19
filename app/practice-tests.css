@@ -103,6 +103,11 @@
 .test-fields, .test-edit-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .test-edit-row { grid-template-columns: 85px 1fr 90px auto; align-items: end; gap: 12px; padding-block: 14px; border-top: 1px solid var(--border); }
 .test-editor .test-row { margin-top: 12px; }
+.test-import, .test-edit-content { display: grid; gap: 10px; }
+.test-import { margin-block: 10px 16px; }
+.test-edit-content { grid-column: 1 / -1; }
+.test-editor label.test-choice { display: flex; align-items: center; }
+.test-editor .test-choice input { width: 16px; height: 16px; }
 @container (max-width: 785px) {
   .test-results aside { grid-row: 1; }
   .test-results, .test-desk, .test-fields { grid-template-columns: 100%; }
