@@ -27,3 +27,7 @@ This is a public code repository. The working inventory with Drive IDs, private 
 Batch 1 includes Year 9 Chapter Tests 1–3. The revised questions cover 42 main questions, 123 answer parts, 180 marks and 17 PDF diagram excerpts, including three handwritten response parts. Year 9 Chapter Test 1 retains its existing assessment ID, course, marks and response alignment. Its metadata snapshot is in the batch publish folder.
 
 The preview database dry run submitted and marked all three papers online and recorded each by hand using rolled-back attempts. The tutor could access each solution reference and the enrolled student could access only the test and own attempts. The signed-out PDF downloads matched the originals.
+
+### Batch 1 release
+
+Cloudflare built commit `a525d97` successfully. The deployed static asset hash matched the workspace crop. All three papers were confirmed in the preview catalogue at 60 marks each, with three restricted tutor-only solution references. Local Chromium checked all 42 groups at 320 px and 1440 px. The broader response workflow passed at nine viewport widths. The Node regression suite passed all 182 tests. The fixture with 55 papers transferred 11,346 bytes of catalogue JSON, down from 1,021,419 bytes. Selected-paper content loads separately. Timings under shared CPU varied between runs.
