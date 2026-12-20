@@ -41,3 +41,11 @@ Year 9 Chapter Tests 4–6 cover 42 main questions, 101 answer parts, 180 marks 
 Year 9 Chapter Tests 7–9 cover 42 questions, 106 answer parts and 180 marks. The 14 diagram excerpts include geometry figures and statistics scaffolds. The probability and statistics paper has four fill-in tables. Each paper passed checks against its current source and matching worked solutions. The offline rendering, preview database dry run, signed-out PDF check and asset hash comparisons passed. Chromium rendered every group at 320 px and 1440 px.
 
 The demo tutor form accepts reviewed assessment JSON and allows tutors to type their own prompts and grouping. Legacy PDF and Drive publication paths still work. The new publication overload, tutor marking and data validation passed local PostgreSQL checks, and the form passed a 390 px Chromium check. The existing My Students list records tutors' personal selections. It cannot identify an authoritative mail recipient. Demo source papers open a draft and ask students to enter their tutor's address.
+
+### Batch 4 release
+
+Year 9 Chapter Test 10 and Year 10 Chapter Tests 1–2 are published. They add 42 questions, 100 parts, 180 marks and 21 diagram excerpts. The chapter tests use interactive plotting where compatible with the assessed task. Construction, shaded half-plane, and domain-specific sketches keep the printed scaffolds for students' own paper responses. The preview marking checks covered each paper. Every question group rendered in Chromium at 320 px and 1440 px. Cloudflare served copies of all 21 assets with matching hashes.
+
+### Batch 5 release
+
+Year 10 Chapter Tests 3–5 are published. They add 42 questions, 108 marked parts and 180 marks. The trigonometry paper preserves the original worked-angle data and the freehand sine sketch grid. Several original two-mark parts use more than one answer field, including the angle and root questions. Signed-out PDF hashes, the deployed diagrams and the preview tutor-marking workflows all checked out.
