@@ -59,3 +59,7 @@ The tutor resource index links to the two existing private source folders, where
 ### Batch 7 release
 
 All 20 Chapter Tests are published to the demo. This batch includes Year 10 Chapter Tests 9 and 10 and Year 9 Chapter 1 Knowledge Checkpoint 1. Together they add 39 questions, 96 parts and 160 marks. The first checkpoint has a different printed layout, so its question groups and marks were reconciled directly against the PDF. Its three individually scored classification rows remain three distinct answer fields. All three assessments passed preview marking tests and their signed-out student PDFs match the current source bytes.
+
+### Batch 8 release
+
+Year 9 Chapter 1 Knowledge Checkpoints 2 and 3, and Chapter 2 Knowledge Checkpoint 4, add 45 questions, 94 parts and 180 marks. The printed checkpoint numbering carries across chapters. The finance paper keeps the source's progressive-tax table and grouped editable blanks. The Drive copies and restricted solution references, all rendered question groups and the preview marking transactions passed.
