@@ -63,3 +63,7 @@ All 20 Chapter Tests are published to the demo. This batch includes Year 10 Chap
 ### Batch 8 release
 
 Year 9 Chapter 1 Knowledge Checkpoints 2 and 3, and Chapter 2 Knowledge Checkpoint 4, add 45 questions, 94 parts and 180 marks. The printed checkpoint numbering carries across chapters. The finance paper keeps the source's progressive-tax table and grouped editable blanks. The Drive copies and restricted solution references, all rendered question groups and the preview marking transactions passed.
+
+### Batch 9 release
+
+Year 9 Chapter 2 Knowledge Checkpoints 5–7 add 44 questions, 68 parts, 180 marks and six checked source diagrams. The three papers preserve the printed checkpoint numbers, number-line scaffolds and simultaneous-equation reasoning. Source and maths checks, the rolled-back marking workflow, signed-out student PDF hashes and deployed asset hashes all passed.
