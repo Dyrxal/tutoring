@@ -49,3 +49,9 @@ Year 9 Chapter Test 10 and Year 10 Chapter Tests 1–2 are published. They add 4
 ### Batch 5 release
 
 Year 10 Chapter Tests 3–5 are published. They add 42 questions, 108 marked parts and 180 marks. The trigonometry paper preserves the original worked-angle data and the freehand sine sketch grid. Several original two-mark parts use more than one answer field, including the angle and root questions. Signed-out PDF hashes, the deployed diagrams and the preview tutor-marking workflows all checked out.
+
+### Batch 6 release
+
+Year 10 Chapter Tests 6–8 add 42 questions, 108 answer parts and 180 marks. Their 26 original diagram excerpts match the deployed preview assets. The graphing paper uses the original handwritten sketch grids because its instructions prohibit graphing tools. The probability paper includes 37 editable blank cells across five parts and preserves the original Venn and tree data. The preview test run exercised each paper's online submissions and handwritten marking.
+
+The tutor resource index links to the two existing private source folders, where the original student and solution papers remain accessible under their existing Drive permissions. A tutor without Drive access can request it through Google Drive. Individual worked solution links remain restricted to LMS tutors.
