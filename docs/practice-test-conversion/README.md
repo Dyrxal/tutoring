@@ -55,3 +55,7 @@ Year 10 Chapter Tests 3–5 are published. They add 42 questions, 108 marked par
 Year 10 Chapter Tests 6–8 add 42 questions, 108 answer parts and 180 marks. Their 26 original diagram excerpts match the deployed preview assets. The graphing paper uses the original handwritten sketch grids because its instructions prohibit graphing tools. The probability paper includes 37 editable blank cells across five parts and preserves the original Venn and tree data. The preview test run exercised each paper's online submissions and handwritten marking.
 
 The tutor resource index links to the two existing private source folders, where the original student and solution papers remain accessible under their existing Drive permissions. A tutor without Drive access can request it through Google Drive. Individual worked solution links remain restricted to LMS tutors.
+
+### Batch 7 release
+
+All 20 Chapter Tests are published to the demo. This batch includes Year 10 Chapter Tests 9 and 10 and Year 9 Chapter 1 Knowledge Checkpoint 1. Together they add 39 questions, 96 parts and 160 marks. The first checkpoint has a different printed layout, so its question groups and marks were reconciled directly against the PDF. Its three individually scored classification rows remain three distinct answer fields. All three assessments passed preview marking tests and their signed-out student PDFs match the current source bytes.
