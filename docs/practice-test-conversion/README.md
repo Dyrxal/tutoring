@@ -71,3 +71,7 @@ Year 9 Chapter 2 Knowledge Checkpoints 5–7 add 44 questions, 68 parts, 180 mar
 ### Batch 10 release
 
 Year 9 Chapter 3 Knowledge Checkpoints 8–10 add 38 questions, 62 parts, 180 marks and 22 original diagrams. The source bearing axes, original triangle labels, precision, timing and calculator instructions were checked against the worked guides. The three signed-out PDF checks, exact diagram comparisons, interactive rendering and preview tutor-marking tests passed.
+
+### Batch 11 release
+
+Year 9 Chapter 4 Knowledge Checkpoints 11–13 are published. This batch adds 36 questions, 98 marked parts, 180 marks and 19 checked diagrams. Verification covered the printed line coordinates, slopes, intercepts, scales and original graph construction scaffolds. The demo retained the paper sketches where appropriate and passed both submission methods for every imported paper.
