@@ -95,3 +95,7 @@ Knowledge Checkpoints 23–25 add 36 questions, 94 marked parts, 180 marks and 2
 ### Batch 16 release
 
 Knowledge Checkpoints 26, 29 and 30 add 36 questions, 99 marked parts, 180 marks and nine diagrams. Exact independent set and probability calculations matched the current worked guides. The interactive versions retain the original labelled outcomes, Venn and tree figures and use blank editable cells where the paper asks students to complete a table. Online and handwritten preview marking, signed-out PDF checks and deployed asset checks passed.
+
+### Batch 17 release
+
+Knowledge Checkpoints 31–33 add 36 questions, 97 marked parts, 180 marks and ten diagrams. The statistics papers preserve the original keys, bins and axes. Students can enter stem leaves and table values online and use original blank scaffolds for graph construction. The plotted histograms and box plots were independently checked against the printed data. The quadratic-equations paper preserves exact roots and the original denominator restrictions. All three passed online and handwritten marking, signed-out PDF and deployed diagram checks.
