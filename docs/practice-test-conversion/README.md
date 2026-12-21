@@ -87,3 +87,7 @@ Knowledge Checkpoints 17–19 add 36 questions, 83 marked parts, 180 marks and 1
 ### Batch 14 release
 
 Knowledge Checkpoints 20–22 add 36 questions, 87 marked parts and 180 marks. Visual comparison restored negative exponents, signs, fraction bars and π omitted by PDF text extraction. The private worked guides agreed with the verified maths. The online and handwritten marking check passed for all three papers, along with signed-out PDF and exact deployed asset checks.
+
+### Batch 15 release
+
+Knowledge Checkpoints 23–25 add 36 questions, 94 marked parts, 180 marks and 24 diagram excerpts. The geometry papers retain original labelled figures and construction instructions. The no-calculator algebra paper preserves its original marks and answer fields. Enrolment, marking, public student copies and deployed diagram bytes were verified. One worked-guide naming convention is documented separately in the private tutor review.
