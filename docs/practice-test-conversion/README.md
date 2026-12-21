@@ -91,3 +91,7 @@ Knowledge Checkpoints 20–22 add 36 questions, 87 marked parts and 180 marks. V
 ### Batch 15 release
 
 Knowledge Checkpoints 23–25 add 36 questions, 94 marked parts, 180 marks and 24 diagram excerpts. The geometry papers retain original labelled figures and construction instructions. The no-calculator algebra paper preserves its original marks and answer fields. Enrolment, marking, public student copies and deployed diagram bytes were verified. One worked-guide naming convention is documented separately in the private tutor review.
+
+### Batch 16 release
+
+Knowledge Checkpoints 26, 29 and 30 add 36 questions, 99 marked parts, 180 marks and nine diagrams. Exact independent set and probability calculations matched the current worked guides. The interactive versions retain the original labelled outcomes, Venn and tree figures and use blank editable cells where the paper asks students to complete a table. Online and handwritten preview marking, signed-out PDF checks and deployed asset checks passed.
