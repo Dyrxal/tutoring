@@ -83,3 +83,7 @@ Knowledge Checkpoints 14–16 add 36 questions, 101 parts, 180 marks and 27 diag
 ### Batch 13 release
 
 Knowledge Checkpoints 17–19 add 36 questions, 83 marked parts, 180 marks and 17 original diagrams. The source PDFs and worked solution files verified the signs, powers, diagrams and units. The index-laws paper preserves its question-level calculator exceptions. Preview enrolment, submissions, handwritten marking, signed-out PDF downloads and deployed diagram byte checks all passed.
+
+### Batch 14 release
+
+Knowledge Checkpoints 20–22 add 36 questions, 87 marked parts and 180 marks. Visual comparison restored negative exponents, signs, fraction bars and π omitted by PDF text extraction. The private worked guides agreed with the verified maths. The online and handwritten marking check passed for all three papers, along with signed-out PDF and exact deployed asset checks.
