@@ -79,3 +79,7 @@ Year 9 Chapter 4 Knowledge Checkpoints 11–13 are published. This batch adds 36
 ### Batch 12 release
 
 Knowledge Checkpoints 14–16 add 36 questions, 101 parts, 180 marks and 27 diagrams. The originals' graph scales, labelled dimensions, unit conversions and precision instructions were verified. The preview catalogue, online and handwritten marking transactions, signed-out student PDFs and exact deployed asset bytes passed.
+
+### Batch 13 release
+
+Knowledge Checkpoints 17–19 add 36 questions, 83 marked parts, 180 marks and 17 original diagrams. The source PDFs and worked solution files verified the signs, powers, diagrams and units. The index-laws paper preserves its question-level calculator exceptions. Preview enrolment, submissions, handwritten marking, signed-out PDF downloads and deployed diagram byte checks all passed.
