@@ -223,3 +223,10 @@
 .test-compact-row > button{min-width:94px;min-height:44px}
 .test-compact-card > details > summary{padding:5px 14px;min-height:36px;font-size:12px}
 .test-retake{margin:6px 14px}
+
+.test-chapter-grid{display:grid;gap:8px}
+.test-chapter-grid > .test-chapter{min-width:0;margin:0}
+@container (min-width: 600px) {
+  .test-chapter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .test-chapter-grid > .test-chapter[open]{grid-column:1 / -1}
+}

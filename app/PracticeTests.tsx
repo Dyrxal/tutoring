@@ -205,7 +205,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
     }}>Try again</Button></div> :
     !papers ? <p role="status">Loading tests…</p> :
     !papers.length ? <p className="test-panel test-pad">{tutor && !courses.length ? "Create a course to add a test." : kind ? "No assessments match this filter." : "No practice tests published here yet."}</p> :
-    chapters.map(([chapter, items]) => <details className="test-panel test-chapter"
+    <div className="test-chapter-grid">{chapters.map(([chapter, items]) => <details className="test-panel test-chapter"
       key={selectedCourse + ":" + chapter + ":" + kind} open={chapter === defaultChapter}>
       <summary><span>{chapter !== "0" ? "Chapter " + chapter : "Other assessments"}</span><small>{items.length} {items.length === 1 ? "paper" : "papers"}</small><ChevronDown size={16}/></summary>
       {items.sort((a, b) => Number(kindOf(b) === "tests") - Number(kindOf(a) === "tests") ||
@@ -247,6 +247,6 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
           </button>)}
         </details>}
       </article>;
-    })}</details>)}
+    })}</details>)}</div>}
   </div>;
 }
