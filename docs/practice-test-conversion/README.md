@@ -99,3 +99,13 @@ Knowledge Checkpoints 26, 29 and 30 add 36 questions, 99 marked parts, 180 marks
 ### Batch 17 release
 
 Knowledge Checkpoints 31–33 add 36 questions, 97 marked parts, 180 marks and ten diagrams. The statistics papers preserve the original keys, bins and axes. Students can enter stem leaves and table values online and use original blank scaffolds for graph construction. The plotted histograms and box plots were independently checked against the printed data. The quadratic-equations paper preserves exact roots and the original denominator restrictions. All three passed online and handwritten marking, signed-out PDF and deployed diagram checks.
+
+### Batch 18 and final reconciliation
+
+Knowledge Checkpoints 34–36 add 36 questions, 102 marked parts, 180 marks and ten original diagrams. Contextual root constraints, transformations and exact plot coordinates were independently checked against the current source and worked guides. The original hand-drawn graphing requirements and blank grids remain available. The signed-out PDF checks, preview submission and marking transactions, Cloudflare build, deployed asset hashes and Chromium checks at 320 px and 1440 px passed.
+
+All 54 discovered source assessments are published to the demo. The catalogue has 20 Chapter Tests and 34 Year 9 Knowledge Checkpoints. The 54 assessments contain 706 questions, 1,727 marked parts, 3,220 marks and 265 original diagram assets, in addition to structured tables and figures. Every assessment rendered in the final application. TypeScript and all 182 existing regression tests passed. A Year 9 preview enrollee could read all 44 Year 9 assessments, with zero solution links or keys visible. The tutor role could read all 54 restricted solution references.
+
+For the same 54 papers, compact catalogue JSON is 15,537 bytes and the equivalent full-row JSON is 579,977 bytes. The measured reduction is about 97.3% before compression. Opening a paper loads its details separately. The question JSON occupies 215,852 bytes in the preview database, excluding other records and overhead. All 54 student PDFs are in Google Drive.
+
+The substantive demo build is commit `9a02e66`. Every import has a scoped before-state and rollback in its private batch folder. See [Adding assessments](ADDING-ASSESSMENTS.md) for the tutor workflow. Worked solutions and the marking exception are in the restricted resources and private review notes.
