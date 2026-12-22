@@ -86,11 +86,13 @@ export function readDraft(key: string, partCount: number) {
 }
 
 export async function loadTests(client: SupabaseClient, studentId?: string) {
-  const [papers, history] = await Promise.all([
+  const [papers, history, assignments] = await Promise.all([
     loadCatalogue(client),
     loadHistory(client, studentId),
+    studentId ? listRows<{test_id: string}>((from,to) => client.from("practice_test_assignments")
+      .select("test_id").eq("student_id",studentId).order("test_id").range(from,to)) : [],
   ]);
-  return {papers, history};
+  return {papers, history, assigned: new Set(assignments.map(row => row.test_id))};
 }
 
 class MissingCatalogue extends Error {}

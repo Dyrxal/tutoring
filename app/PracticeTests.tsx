@@ -11,6 +11,7 @@ import {
 } from "./practice-tests";
 import {AnswerSheet, MarkSheet, PaperEmail, TestResult} from "./TestSheets";
 import {DrivePaper, TutorFolder} from "./TestDrive";
+import AssignPracticeTest from "./AssignPracticeTest";
 import MathText from "./MathText";
 import "./practice-tests.css";
 
@@ -38,15 +39,25 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
   const [courseId, setCourseId] = useState("");
   const [kind, setKind] = useState("");
   const [recentChapter, setRecentChapter] = useState("");
-  const selectedCourse = courses.some(course => course.id === courseId) ? courseId : courses[0]?.id;
   const [version, setVersion] = useState(0);
   const [catalogue, setCatalogue] = useState<Awaited<ReturnType<typeof loadTests>>>();
   const [failed, setFailed] = useState(false);
   const [showSheet, setShowSheet] = useState(false);
   const [hasOpenedPaper, setHasOpenedPaper] = useState(false);
   const [openingPaper, setOpeningPaper] = useState("");
+  const [allowRetake, setAllowRetake] = useState(false);
   const [paperError, setPaperError] = useState(false);
   const request = useRef<AbortController>(undefined);
+  const knownCourses = new Map(courses.map(course => [course.id, course]));
+  if (!tutor) for (const paper of catalogue?.papers ?? []) {
+    if (!knownCourses.has(paper.course_id)) {
+      const year = paper.title.match(/^Year \d+/)?.[0];
+      knownCourses.set(paper.course_id, {id: paper.course_id, title: year ? year + " past tests" : "Past course"});
+    }
+  }
+  const libraryCourses = [...knownCourses.values()].filter(course =>
+    tutor || !catalogue || catalogue.papers.some(paper => paper.course_id === course.id));
+  const selectedCourse = libraryCourses.some(course => course.id === courseId) ? courseId : libraryCourses[0]?.id;
   const inLibrary = view === "library";
 
   useEffect(() => {
@@ -86,6 +97,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
         .abortSignal(controller.signal).single<Paper>();
       if (controller.signal.aborted) return;
       if (error || !data) throw error;
+      setAllowRetake(!!catalogue?.assigned.has(id));
       open({paper: data, attempt});
     } catch {
       if (!controller.signal.aborted) {
@@ -97,7 +109,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
 
   const names = new Map(students.map(s => [s.id, s.full_name || "Student"]));
   const studentName = names.get(userId);
-  const courseNames = new Map(courses.map(c => [c.id, c.title]));
+  const courseNames = new Map([...knownCourses.values()].map(c => [c.id, c.title]));
   const back = <button className="back" onClick={() => open("library")}><ArrowLeft size={16}/> Practice tests</button>;
   if (!client) return <p>Sign in to access course tests and saved results.</p>;
   if (view === "create") return <div className="test-workspace">{back}
@@ -130,7 +142,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
           {statedTime && ` · ${statedTime}`}</p>
       </div>
       {studentResult ? <TestResult client={client} paper={paper} id={studentResult.id} initial={saved}
-        studentName={studentName} onRetry={() => open({paper})}/> : <>
+        studentName={studentName} onRetry={allowRetake ? () => open({paper}) : undefined}/> : <>
         {!tutor && <section className="test-panel test-pad test-instructions">
           <h2>Show all working on paper</h2>
           <p><strong>Answering online?</strong> Submit your final answers here for tutor review. Then email your tutor photos or scans of every page of working.</p>
@@ -161,6 +173,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
           {tutor && attempt && <MarkSheet client={client} paper={paper} attempt={attempt} onDone={() => open("library")}/>}
           {!tutor && <AnswerSheet client={client} paper={paper} studentId={userId} history={catalogue?.history ?? []} onSaved={result => open({paper, saved: result})}/>}
         </div>
+        {previewOnly && <AssignPracticeTest key={paper.id} client={client} testId={paper.id}/>}
         {previewOnly && <Suspense fallback={<p role="status">Loading marking options…</p>}>
           <HandwrittenResult client={client} paper={paper} onSaved={() => open("library")}/>
         </Suspense>}
@@ -185,8 +198,8 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
       </div>}
     </div>
     <div className="test-library-filters">
-      {courses.length > 1 && <div className="test-course-switch" role="group" aria-label="Course">
-        {courses.map(course => <Button key={course.id} variant={course.id === selectedCourse ? "default" : "outline"}
+      {libraryCourses.length > 1 && <div className="test-course-switch" role="group" aria-label="Course">
+        {libraryCourses.map(course => <Button key={course.id} variant={course.id === selectedCourse ? "default" : "outline"}
           aria-pressed={course.id === selectedCourse} onClick={() => setCourseId(course.id)}>
           {course.title.replace(/^(Year \d+) MM acceptance$/, "$1")}
         </Button>)}
@@ -204,7 +217,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
       setFailed(false); setVersion(v => v + 1);
     }}>Try again</Button></div> :
     !papers ? <p role="status">Loading tests…</p> :
-    !papers.length ? <p className="test-panel test-pad">{tutor && !courses.length ? "Create a course to add a test." : kind ? "No assessments match this filter." : "No practice tests published here yet."}</p> :
+    !papers.length ? <p className="test-panel test-pad">{tutor && !courses.length ? "Create a course to add a test." : kind ? "No assessments match this filter." : tutor ? "No practice tests published here yet." : "No assigned tests or past submissions for this course."}</p> :
     <div className="test-chapter-grid">{chapters.map(([chapter, items]) => <details className="test-panel test-chapter"
       key={selectedCourse + ":" + chapter + ":" + kind} open={chapter === defaultChapter}>
       <summary><span>{chapter !== "0" ? "Chapter " + chapter : "Other assessments"}</span><small>{items.length} {items.length === 1 ? "paper" : "papers"}</small><ChevronDown size={16}/></summary>
@@ -212,7 +225,8 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
         checkpointOf(a) - checkpointOf(b) || a.title.localeCompare(b.title)).map(paper => {
       const rows = attempts.get(paper.id) ?? [];
       const pending = rows.filter(a => a.score === null).length;
-      const draft = !tutor && readDraft(draftKey(userId, paper), paper.part_count);
+      const assigned = !!catalogue?.assigned.has(paper.id);
+      const draft = !tutor && assigned && readDraft(draftKey(userId, paper), paper.part_count);
       const resume = draft && draft.answers.some(a => a.trim()) && !rows.some(row => row.id === draft.id);
       const {part_count: parts, total_marks: total} = paper;
       const latest = rows[0];
@@ -239,7 +253,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
             <span>{tutor ? "Submissions" : "Attempt history"}</span>
             {!tutor && <strong>{rows[0].score === null ? "Awaiting marks" : `Latest  ${rows[0].score}/${total}`}</strong>} <ChevronDown size={17}/>
           </summary>
-          {!tutor && !resume && <Button size="sm" variant="outline" className="test-retake" disabled={!!openingPaper} onClick={() => showPaper()}>Retake test</Button>}
+          {!tutor && assigned && !resume && <Button size="sm" variant="outline" className="test-retake" disabled={!!openingPaper} onClick={() => showPaper()}>Retake test</Button>}
           {rows.map(row => <button key={row.id} disabled={!!openingPaper} className="test-row test-history"
             onClick={() => showPaper(row)}>
             <div>{tutor && <strong>{names.get(row.student_id) || "Student"}</strong>}<small>{attemptDate(row)} · {row.source === "handwritten" ? "Handwritten" : "Online"} · {row.id.slice(0, 8)}</small></div>

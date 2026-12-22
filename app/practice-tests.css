@@ -224,9 +224,14 @@
 .test-compact-card > details > summary{padding:5px 14px;min-height:36px;font-size:12px}
 .test-retake{margin:6px 14px}
 
-.test-chapter-grid{display:grid;gap:8px}
+.test-chapter-grid{display:grid;align-items:start;gap:8px}
 .test-chapter-grid > .test-chapter{min-width:0;margin:0}
 @container (min-width: 600px) {
   .test-chapter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .test-chapter-grid > .test-chapter[open]{grid-column:1 / -1}
+}
+.test-assign{display:grid;gap:10px;margin-block:12px}
+.test-assign .test-actions{align-items:end;flex-wrap:wrap}
+.test-assign label{display:grid;gap:4px;min-width:0}
+@container (min-width:600px) and (max-width:790px){
+  .test-compact-row{padding-inline:9px;gap:6px}
 }

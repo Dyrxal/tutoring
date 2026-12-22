@@ -204,7 +204,7 @@ function SubchapterResults({paper, marks}: {paper: Paper; marks: TestAttempt["ma
 }
 
 export function TestResult({client, paper, id, initial, onRetry, studentName}: SheetProps & {
-  id: string; initial?: TestAttempt; onRetry: () => void; studentName?: string
+  id: string; initial?: TestAttempt; onRetry?: () => void; studentName?: string
 }) {
   const {attempt, failed} = useAttempt(client, id, initial);
   const total = totalMarks(paper);
@@ -237,7 +237,7 @@ export function TestResult({client, paper, id, initial, onRetry, studentName}: S
         <PaperEmail paper={paper} attempt={attempt} studentName={studentName}/>
         <p>Include reference <strong>{attempt.id.slice(0, 8)}</strong> if you compose the email yourself.</p>
       </>}
-      <Button variant="outline" onClick={onRetry}>Retake test</Button>
+      {onRetry && <Button variant="outline" onClick={onRetry}>Retake test</Button>}
     </aside>
   </div>;
 }
