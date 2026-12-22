@@ -2,7 +2,7 @@
 
 import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {ArrowLeft, ArrowRight, ChevronDown, FileText, Plus} from "lucide-react";
+import {ArrowLeft, ArrowRight, ChevronDown, Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {groupRows} from "./workspace-data";
 import {
@@ -29,9 +29,16 @@ type Props = {
 };
 type View = "library" | "create" | {paper: Paper; attempt?: AttemptSummary; saved?: TestAttempt};
 
+const chapterOf = (paper: PaperSummary) => Number(paper.title.match(/\bChapter (?:Test )?(\d+)\b/i)?.[1] ?? 0);
+const kindOf = (paper: PaperSummary) => /\bChapter Test\b/i.test(paper.title) ? "tests" : /\b(?:Knowledge )?Checkpoint\b/i.test(paper.title) ? "checkpoints" : "";
+const checkpointOf = (paper: PaperSummary) => Number(paper.title.match(/\bCheckpoint (\d+)\b/i)?.[1] ?? 0);
+
 export default function PracticeTests({client, userId, tutor, email, courses, students}: Props) {
   const [view, setView] = useState<View>("library");
   const [courseId, setCourseId] = useState("");
+  const [kind, setKind] = useState("");
+  const [recentChapter, setRecentChapter] = useState("");
+  const selectedCourse = courses.some(course => course.id === courseId) ? courseId : courses[0]?.id;
   const [version, setVersion] = useState(0);
   const [catalogue, setCatalogue] = useState<Awaited<ReturnType<typeof loadTests>>>();
   const [failed, setFailed] = useState(false);
@@ -94,7 +101,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
   const back = <button className="back" onClick={() => open("library")}><ArrowLeft size={16}/> Practice tests</button>;
   if (!client) return <p>Sign in to access course tests and saved results.</p>;
   if (view === "create") return <div className="test-workspace">{back}
-    <PublishTest client={client} userId={userId} email={email} courses={courses} initialCourse={courseId}
+    <PublishTest client={client} userId={userId} email={email} courses={courses} initialCourse={selectedCourse ?? ""}
       onPublished={id => { setCourseId(id); open("library"); }}/>
   </div>;
 
@@ -161,7 +168,9 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
     </div>;
   }
 
-  const papers = catalogue?.papers.filter(p => !courseId || p.course_id === courseId);
+  const papers = catalogue?.papers.filter(p => p.course_id === selectedCourse && (!kind || kindOf(p) === kind));
+  const chapters = [...groupRows(papers ?? [], paper => String(chapterOf(paper)))].sort(([a], [b]) => (Number(a) || Infinity) - (Number(b) || Infinity));
+  const defaultChapter = chapters.find(([chapter]) => recentChapter === selectedCourse + ":" + chapter)?.[0] ?? chapters[0]?.[0];
   const attempts = groupRows(catalogue?.history ?? [], row => row.test_id);
   return <div className="test-workspace">
     <div className="test-row test-heading">
@@ -175,46 +184,69 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
         <Button disabled={!courses.length} onClick={() => open("create")}><Plus/> Add test</Button>
       </div>}
     </div>
-    {courses.length > 1 && <select className="test-filter" aria-label="Filter by course" value={courseId} onChange={e => setCourseId(e.target.value)}>
-      <option value="">All courses</option>
-      {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-    </select>}
+    <div className="test-library-filters">
+      {courses.length > 1 && <div className="test-course-switch" role="group" aria-label="Course">
+        {courses.map(course => <Button key={course.id} variant={course.id === selectedCourse ? "default" : "outline"}
+          aria-pressed={course.id === selectedCourse} onClick={() => setCourseId(course.id)}>
+          {course.title.replace(/^(Year \d+) MM acceptance$/, "$1")}
+        </Button>)}
+      </div>}
+      <label className="test-type-filter">Assessment type
+        <select value={kind} onChange={e => setKind(e.target.value)}>
+          <option value="">All assessments</option>
+          <option value="tests">Chapter Tests</option>
+          <option value="checkpoints">Knowledge Checkpoints</option>
+        </select>
+      </label>
+    </div>
     {paperError && <p role="alert">Could not open the assessment. Select it again to retry.</p>}
     {failed ? <div role="alert">Unable to load practice tests. <Button variant="outline" onClick={() => {
       setFailed(false); setVersion(v => v + 1);
     }}>Try again</Button></div> :
     !papers ? <p role="status">Loading tests…</p> :
-    !papers.length ? <p className="test-panel test-pad">{tutor && !courses.length ? "Create a course to add a test." : "No practice tests published here yet."}</p> :
-    papers.map((paper: PaperSummary) => {
+    !papers.length ? <p className="test-panel test-pad">{tutor && !courses.length ? "Create a course to add a test." : kind ? "No assessments match this filter." : "No practice tests published here yet."}</p> :
+    chapters.map(([chapter, items]) => <details className="test-panel test-chapter"
+      key={selectedCourse + ":" + chapter + ":" + kind} open={chapter === defaultChapter}>
+      <summary><span>{chapter !== "0" ? "Chapter " + chapter : "Other assessments"}</span><small>{items.length} {items.length === 1 ? "paper" : "papers"}</small><ChevronDown size={16}/></summary>
+      {items.sort((a, b) => Number(kindOf(b) === "tests") - Number(kindOf(a) === "tests") ||
+        checkpointOf(a) - checkpointOf(b) || a.title.localeCompare(b.title)).map(paper => {
       const rows = attempts.get(paper.id) ?? [];
       const pending = rows.filter(a => a.score === null).length;
       const draft = !tutor && readDraft(draftKey(userId, paper), paper.part_count);
       const resume = draft && draft.answers.some(a => a.trim()) && !rows.some(row => row.id === draft.id);
-      const {part_count: parts, total_marks: total, topic_count: topicCount} = paper;
-      return <article className="test-panel test-card" key={paper.id}>
-        <div className="test-row test-pad">
-          <div className="test-title">
-            <span className="test-icon"><FileText size={24}/></span>
-            <div>
-              <small>{courseNames.get(paper.course_id)}</small>
-              <h2>{paper.title}</h2>
-              <p>{parts} {parts === 1 ? "part" : "parts"} · {total} {total === 1 ? "mark" : "marks"} · {topicCount} {topicCount === 1 ? "topic" : "topics"}</p>
-            </div>
+      const {part_count: parts, total_marks: total} = paper;
+      const latest = rows[0];
+      const title = paper.title.replace(/^Year \d+ Chapter \d+ (?=Knowledge Checkpoint)/, "").replace(/^Year \d+ /, "");
+      function showPaper(attempt?: AttemptSummary) {
+        setRecentChapter(selectedCourse + ":" + chapter);
+        void openPaper(paper.id, attempt);
+      }
+      return <article className="test-card test-compact-card" key={paper.id}>
+        <div className="test-compact-row">
+          <div>
+            <h2>{title}</h2>
+            <p>{parts} parts · {total} marks
+              {tutor && rows.length > 0 ? ` · ${rows.length} submitted${pending ? ` · ${pending} to mark` : ""}` :
+                !tutor && resume ? " · Draft saved" : !tutor && latest ? (latest.score === null ? " · Awaiting marks" : ` · ${latest.score}/${total}`) : ""}
+            </p>
           </div>
-          <Button disabled={!!openingPaper} onClick={() => void openPaper(paper.id)}>{openingPaper === paper.id ? "Opening…" : tutor ? "View paper" : resume ? "Resume test" : rows.length ? "Retake test" : "Start test"} <ArrowRight/></Button>
+          <Button size="sm" variant="outline" disabled={!!openingPaper} onClick={() => showPaper(!tutor && !resume ? latest : undefined)}>
+            {openingPaper === paper.id ? "Opening…" : tutor ? "View paper" : resume ? "Resume" : latest ? "View result" : "Start"}
+          </Button>
         </div>
         {rows.length > 0 && <details>
           <summary>
-            <span>{tutor ? `${rows.length} submitted` : "My results"}{tutor && pending > 0 && ` · ${pending} to mark`}</span>
+            <span>{tutor ? "Submissions" : "Attempt history"}</span>
             {!tutor && <strong>{rows[0].score === null ? "Awaiting marks" : `Latest  ${rows[0].score}/${total}`}</strong>} <ChevronDown size={17}/>
           </summary>
+          {!tutor && !resume && <Button size="sm" variant="outline" className="test-retake" disabled={!!openingPaper} onClick={() => showPaper()}>Retake test</Button>}
           {rows.map(row => <button key={row.id} disabled={!!openingPaper} className="test-row test-history"
-            onClick={() => void openPaper(paper.id, row)}>
+            onClick={() => showPaper(row)}>
             <div>{tutor && <strong>{names.get(row.student_id) || "Student"}</strong>}<small>{attemptDate(row)} · {row.source === "handwritten" ? "Handwritten" : "Online"} · {row.id.slice(0, 8)}</small></div>
             <span>{row.score === null ? (tutor ? "Mark answers" : "Awaiting marks") : `${row.score}/${total}`} <ArrowRight size={15}/></span>
           </button>)}
         </details>}
       </article>;
-    })}
+    })}</details>)}
   </div>;
 }
