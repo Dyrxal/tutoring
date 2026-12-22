@@ -76,7 +76,7 @@ export function TutorFolder({client, editable = false}: {client: SupabaseClient;
       <input type="url" value={draft} placeholder="https://drive.google.com/drive/folders/…" disabled={saving}
         onChange={e => setDraft(e.target.value)} autoFocus/>
     </label>
-    <p>All tutors can open this folder from Practice tests. Anyone with its link can view the files in Drive.</p>
+    <p>All tutors can open this folder from Practice tests. Access to the files depends on the folder’s sharing settings in Google Drive.</p>
     {error && <p role="alert">{error}</p>}
     <div className="test-actions">
       <Button type="submit" disabled={saving || (!draft.trim() && !url)}>
