@@ -35,28 +35,10 @@ function AssignedTasksCard({items,loading,error,onRetry,onOpen,onHomeworkOpen,ti
  items:ReturnType<typeof extraTaskItems>;loading:boolean;error:string;timezone:string;
  onRetry:()=>void;onOpen:(task:LessonTask)=>void;onHomeworkOpen?:(task:LessonTask,id:string)=>void;
 }){
- const card=useRef<HTMLDivElement>(null);
- useEffect(()=>{
-  const section=document.querySelector(".student-dashboard-continue");
-  if(!section||!card.current)return;
-  const observer=new ResizeObserver(entries=>{
-   const height=entries[0].target.getBoundingClientRect().height+"px";
-   if(card.current){card.current.style.height=height;card.current.style.minHeight=height}
-  });
-  const observeCard=()=>{
-   observer.disconnect();
-   const reference=section.querySelector(".student-dashboard-lesson-card, .student-dashboard-empty");
-   if(reference)observer.observe(reference);
-  };
-  const changes=new MutationObserver(observeCard);
-  changes.observe(section,{childList:true});
-  observeCard();
-  return()=>{observer.disconnect();changes.disconnect()};
- },[]);
  return <section className="student-dashboard-assigned" aria-labelledby="assigned-tasks-heading">
   <div className="dashboard-section-heading"><div><h2 id="assigned-tasks-heading">Assigned tasks (Homework)</h2><p>Tasks your tutor has chosen for you.</p></div></div>
   <div className="assigned-tasks-frame" data-proximity-glow="">
-   <div ref={card} className="student-dashboard-lesson-card assigned-tasks-card">
+   <div className="student-dashboard-lesson-card assigned-tasks-card">
    {loading?<p className="dashboard-lesson-description" role="status">Loading assigned tasks…</p>
     :error?<div><p role="alert">Your assigned tasks could not be loaded.</p><Button variant="outline" onClick={onRetry}>Try again</Button></div>
     :items.length?<ul className="assigned-tasks-list">{items.map(({row,task,answeredCount,requiredCount})=><li key={row.id}>

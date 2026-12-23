@@ -669,8 +669,7 @@
 
 .sidebar .student-nav{margin-top:32px}
 
-/* Assigned tasks shares the Continue learning card's measured dimensions. */
-.student-dashboard-home .assigned-tasks-card{overflow:auto;align-items:stretch;flex-direction:column}
+.student-dashboard-home .assigned-tasks-card{align-items:stretch;flex-direction:column}
 .student-dashboard-home .assigned-tasks-list{list-style:none;display:flex;flex-direction:column;gap:20px;width:100%;padding:0;margin:auto 0;flex-shrink:0}
 .student-dashboard-home .assigned-tasks-list li{display:flex;align-items:center;justify-content:space-between;gap:28px}
 .student-dashboard-home .assigned-tasks-list li+li{border-top:1px solid #dfe6ee;padding-top:20px}
