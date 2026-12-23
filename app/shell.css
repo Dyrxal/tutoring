@@ -13,6 +13,8 @@
 }
 
 .tutor-homework-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:16px}
+.tutor-roster-search{display:grid;gap:6px;width:min(100%,320px);margin-bottom:16px;font-size:14px;font-weight:600}
+.tutor-roster-search input{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);font-size:16px;font-weight:400}
 .tutor-roster-views,.tutor-roster-status{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .roster-assignment-summary{display:grid;gap:6px}
 .roster-assignment-summary>span,.roster-assignment-summary small{display:block}
