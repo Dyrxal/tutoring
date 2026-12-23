@@ -89,3 +89,11 @@
 
 /* Keep every navigation item reachable on shorter screens. */
 .shell > .sidebar { overflow-y: auto; }
+
+.mobile-menu-close,.mobile-menu-backdrop{display:none}
+@media(max-width:800px){
+ .shell .sidebar:not(.open){visibility:hidden}
+ .shell .sidebar.open{inset-block-start:0;height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+ .mobile-menu-backdrop{display:block;position:fixed;inset:0;z-index:9;background:#0006}
+ .mobile-menu-close{display:grid;place-items:center;align-self:flex-end;flex:none;width:44px;height:44px;color:inherit;background:transparent;border:0;border-radius:8px}
+}
