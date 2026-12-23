@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 
-export default function AssignPracticeTest({client, testId}: {client: SupabaseClient; testId: string}) {
+export default function AssignPracticeTest({client, testId, names}: {client: SupabaseClient; testId: string; names: Map<string, string>}) {
   const [students, setStudents] = useState<{id: string; full_name: string}[]>();
   const [assigned, setAssigned] = useState<string[]>([]);
   const [studentId, setStudentId] = useState("");
@@ -26,6 +26,23 @@ export default function AssignPracticeTest({client, testId}: {client: SupabaseCl
   }, [client, testId]);
 
   const available = students?.filter(student => !assigned.includes(student.id));
+  async function unassign(id: string, name: string) {
+    if (busy || !window.confirm(`Unassign this test for ${name}? Past submissions will be kept.`)) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const {error} = await client.from("practice_test_assignments").delete()
+        .eq("test_id", testId).eq("student_id", id);
+      if (error) throw error;
+      setAssigned(previous => previous.filter(student => student !== id));
+      setMessage("Test unassigned.");
+    } catch {
+      setMessage("Could not unassign the test. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <form className="test-panel test-pad test-assign" onSubmit={async event => {
     event.preventDefault();
     if (!studentId || busy) return;
@@ -51,10 +68,22 @@ export default function AssignPracticeTest({client, testId}: {client: SupabaseCl
           {available.map(student => <option key={student.id} value={student.id}>{student.full_name || "Student"}</option>)}
         </select>
       </label>
-      <Button type="submit" disabled={busy || !studentId}>{busy ? "Assigning…" : "Assign test"}</Button>
+      <Button type="submit" disabled={busy || !studentId}>Assign test</Button>
     </div> : students ? <p>{students.length ? "All enrolled students have this test." : "No students are enrolled in this course."}</p> :
       !message && <p role="status">Loading enrolled students…</p>}
-    {assigned.length > 0 && <p>{assigned.length} assigned</p>}
+    {assigned.length > 0 && <details>
+      <summary>{assigned.length} assigned</summary>
+      <ul>
+        {assigned.map(id => {
+          const name = students?.find(student => student.id === id)?.full_name || names.get(id) || `Student (${id.slice(0, 8)})`;
+          return <li className="test-row" key={id}>
+            <span>{name}</span>
+            <Button type="button" variant="outline" size="sm" aria-label={`Unassign ${name}`}
+              disabled={busy} onClick={() => void unassign(id, name)}>Unassign</Button>
+          </li>;
+        })}
+      </ul>
+    </details>}
     {message && <p role="status">{message}</p>}
   </form>;
 }
