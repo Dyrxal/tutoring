@@ -153,7 +153,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
           <details>
             <summary><span>Doing the whole test on paper?</span><ChevronDown size={16}/></summary>
             <p>Email your tutor all answers and working together. You can skip the online answer sheet.</p>
-            <PaperEmail paper={paper} studentName={studentName}/>
+            <PaperEmail client={client} paper={paper} studentName={studentName}/>
           </details>
           {!!conditions?.instructions?.length && <details>
             <summary><span>Paper instructions</span><ChevronDown size={16}/></summary>
