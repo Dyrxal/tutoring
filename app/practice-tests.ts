@@ -109,11 +109,11 @@ function loadHistory(client: SupabaseClient, studentId?: string) {
   });
 }
 
-export function emailWorking(paper: Paper, attempt?: TestAttempt, studentName?: string) {
+export function emailWorking(paper: Paper, attempt?: TestAttempt, studentName?: string, assignedTutorEmail?: string) {
   const subject = paper.title + (attempt ? " – working" : " – completed paper");
   const message = attempt ? "Hi,\n\nHere is my working for " + paper.title + ", submitted " + attemptDate(attempt) +
     ".\nReference " + attempt.id.slice(0, 8) + "\n\n" :
     "Hi,\n\nI completed " + paper.title + " on paper. My answers and working are attached.\n\n";
-  const recipient = paper.working_email === "tutor@example.test" ? "" : paper.working_email;
+  const recipient = assignedTutorEmail ?? (paper.working_email === "tutor@example.test" ? "" : paper.working_email);
   return "mailto:" + recipient + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(message + (studentName ?? ""));
 }

@@ -11,11 +11,37 @@ import {
 
 type SheetProps = {client: SupabaseClient; paper: Paper};
 
-export function PaperEmail({paper, attempt, studentName}: {paper: Paper; attempt?: TestAttempt; studentName?: string}) {
+export function PaperEmail({client, paper, attempt, studentName}: SheetProps & {attempt?: TestAttempt; studentName?: string}) {
+  const [recipient, setRecipient] = useState<string | null>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const attemptId = attempt?.id;
+  useEffect(() => {
+    let active = true;
+    setRecipient(undefined);
+    setFailed(false);
+    void client.rpc("practice_test_working_recipient", {p_test: paper.id, p_attempt: attemptId ?? null})
+      .then(({data, error}) => {
+        if (!active) return;
+        if (error) setFailed(true);
+        else setRecipient(data);
+      }, () => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [client, paper.id, attemptId, retry]);
+
+  if (failed) return <div role="alert">
+    <p>Could not look up your tutor’s email.</p>
+    <Button type="button" variant="outline" onClick={() => { setFailed(false); setRetry(n => n + 1); }}>Try again</Button>
+  </div>;
+  if (recipient === undefined) return <p role="status">Looking up your tutor’s email…</p>;
+
   return <>
-    <p>Attach clear photos or scans of every numbered page in your email app. {paper.working_email === "tutor@example.test" ? "Enter your tutor’s email address before sending." : <>Check that <strong>{paper.working_email}</strong> is your tutor’s address before sending.</>}</p>
+    <p>Attach clear photos or scans of every numbered page in your email app. {recipient
+      ? <>Your draft is addressed to the tutor who assigned this test, <strong>{recipient}</strong>.</>
+      : paper.working_email === "tutor@example.test" ? "This test has no tutor address on record. Enter your tutor’s email address before sending."
+        : <>Check that <strong>{paper.working_email}</strong> is your tutor’s address before sending.</>}</p>
     <Button asChild variant={attempt ? "default" : "outline"}>
-      <a href={emailWorking(paper, attempt, studentName)}><Mail/> {attempt ? "Email my working" : "Email my completed test"}</a>
+      <a href={emailWorking(paper, attempt, studentName, recipient ?? undefined)}><Mail/> {attempt ? "Email my working" : "Email my completed test"}</a>
     </Button>
   </>;
 }
@@ -234,7 +260,7 @@ export function TestResult({client, paper, id, initial, onRetry, studentName}: S
       {handwritten ? <p>Your tutor recorded these marks from your handwritten paper.</p> : <>
         <h2>Answers saved. Email your working.</h2>
         <p>Skip this step if you’ve already sent your working for this attempt.</p>
-        <PaperEmail paper={paper} attempt={attempt} studentName={studentName}/>
+        <PaperEmail client={client} paper={paper} attempt={attempt} studentName={studentName}/>
         <p>Include reference <strong>{attempt.id.slice(0, 8)}</strong> if you compose the email yourself.</p>
       </>}
       {onRetry && <Button variant="outline" onClick={onRetry}>Retake test</Button>}
