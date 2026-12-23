@@ -173,7 +173,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
           {tutor && attempt && <MarkSheet client={client} paper={paper} attempt={attempt} onDone={() => open("library")}/>}
           {!tutor && <AnswerSheet client={client} paper={paper} studentId={userId} history={catalogue?.history ?? []} onSaved={result => open({paper, saved: result})}/>}
         </div>
-        {previewOnly && <AssignPracticeTest key={paper.id} client={client} testId={paper.id}/>}
+        {previewOnly && <AssignPracticeTest key={paper.id} client={client} testId={paper.id} names={names}/>}
         {previewOnly && <Suspense fallback={<p role="status">Loading marking options…</p>}>
           <HandwrittenResult client={client} paper={paper} onSaved={() => open("library")}/>
         </Suspense>}
