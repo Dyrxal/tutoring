@@ -1,4 +1,5 @@
 "use client";
+import "./leaderboard.css";
 
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {useState,type ReactNode} from "react";
