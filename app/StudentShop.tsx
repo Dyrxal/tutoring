@@ -1,5 +1,7 @@
 "use client";
 
+import "./leaderboard.css";
+import "./shop.css";
 import {useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Calculator,Check,ClipboardCheck,Coins,Crown,Grid2X2,Lightbulb,MoonStar,NotebookPen,Orbit,Pi,Shapes,Sparkles,Zap,type LucideIcon} from "lucide-react";

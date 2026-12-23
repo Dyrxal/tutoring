@@ -27,10 +27,36 @@ export async function listRows<T>(query:RangeQuery){
  }
 }
 
+export async function tutorOverview(client:SupabaseClient){
+ const options={count:"exact",head:true} as const;
+ const counts=await Promise.all([
+  client.from("courses").select("id",options),
+  client.from("profiles").select("id,enrolments!inner()",options),
+  client.from("lessons").select("id",options),
+ ]);
+ const error=counts.find(row=>row.error)?.error;
+ if(error||counts.some(row=>row.count===null))throw new Error(error?.message||"The totals could not be loaded.");
+ const [courses,students,lessons]=counts.map(row=>row.count??0);
+ return {courses,students,lessons};
+}
+
 export async function questionIndex(client:SupabaseClient,lessonIds?:string[]){
  return idsInBatches(lessonIds,ids=>{
   const query=client.from("questions").select("id,lesson_id,position");
   return listRows<QuestionIndexRow>((from,to)=>(ids?query.in("lesson_id",ids):query).order("position").order("id").range(from,to));
+ });
+}
+
+export type DashboardQuestion = QuestionIndexRow & {answered:boolean};
+export function dashboardQuestions(client:SupabaseClient,lessonIds:string[],studentId:string){
+ return idsInBatches(lessonIds,async ids=>{
+  // Empty embeds keep unanswered questions in the result. One matching lesson attempt is enough.
+  const query=client.from("questions").select("id,lesson_id,position,lesson_answers:practice_attempts(id)")
+   .in("lesson_id",ids!).eq("lesson_answers.student_id",studentId)
+   .or("attempt_context.eq.lesson,attempt_context.is.null",{referencedTable:"lesson_answers"})
+   .limit(1,{referencedTable:"lesson_answers"}).order("position").order("id");
+  const rows=await listRows<QuestionIndexRow&{lesson_answers:{id:string}[]}>((from,to)=>query.range(from,to));
+  return rows.map(({lesson_answers,...question}):DashboardQuestion=>({...question,answered:lesson_answers.length>0}));
  });
 }
 

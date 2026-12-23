@@ -1,7 +1,4 @@
 @import "./globals.css";
-@import "./graph-plot.css";
-@import "./leaderboard.css";
-@import "./shop.css";
 
 .homework-mobile-topics{display:none}
 @media(max-width:800px){

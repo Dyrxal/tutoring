@@ -14,7 +14,7 @@ import {Progress} from "@/components/ui/progress";
 import {maskAccountEmail} from "./account-email";
 import {clearPracticeDraft,draftScope,practiceDraftKey,practiceResumeKey,resumePracticeQuestion} from "./practice-resume";
 import type {QuestionValues} from "./QuestionEditor";
-import {answeredLessonQuestions,assignmentDeadline,automaticNextTask,extraTaskItems,requiredTaskQuestions,type TaskCourse,type LessonTask,type TaskAttempt} from "./next-tasks";
+import {answeredLessonQuestions,assignmentDeadline,automaticNextTask,extraTaskItems,requiredTaskQuestions,type TaskCourse,type LessonTask} from "./next-tasks";
 import {practicePrompt,resolveLessonFlow,hasPracticeHelp} from "./lesson-template";
 import {courseLessons as lessons,findTextbookCourse,type Course,type CourseModule as Module,type Lesson,type Question as Q} from "./courses";
 import {latestLessonAttempts,restoreAnswers} from "./restore-answers";
@@ -27,7 +27,7 @@ import {type ReviewAttempt} from "./mistake-review";
 import {StudentAvatar} from "./StudentAvatar";
 import type {ImageEdit} from "./LessonFlow";
 import {lesson1AId} from "./lesson1a-support";
-import {focusedAttempts,groupRows,idsInBatches,lessonProgress,listRows,questionIndex,lessonPracticeAttempts,type QuestionIndexRow} from "./workspace-data";
+import {dashboardQuestions,tutorOverview,groupRows,idsInBatches,lessonProgress,listRows,questionIndex,lessonPracticeAttempts,type DashboardQuestion} from "./workspace-data";
 import {fetchAllQuestions} from "./load-questions";
 import {isGraphChoice,isShortAnswer,matchesShortAnswer,multipleChoiceOptions} from "./question-types";
 
@@ -72,7 +72,6 @@ function tabularChoiceOption(q:Q,option:string){
  return option;
 }
 function courseYear(title:string):string|null{const match=title.match(/^year\s*(7|8|9|10|11|12)(?=\s|-|$)/i);return match?`Year ${match[1]}`:null}
-async function fetchAllAttempts(client:NonNullable<typeof db>,studentId?:string){const rows:any[]=[];for(let from=0;;from+=500){let query=client.from("practice_attempts").select("*");if(studentId)query=query.eq("student_id",studentId);const result=await query.order("attempted_at").order("id").range(from,from+499);if(result.error)return {data:null,error:result.error};rows.push(...(result.data||[]));if((result.data||[]).length<500)return {data:rows,error:null}}}
 const sample=(id:string,title:string,objective:string,notes:string,worked_example:string,questions:Q[],position:number):Lesson=>({id,module_id:"differentiation",title,objective,notes,worked_example,video_url:null,resources:[],position,questions});
 const demo:Course[]=[{id:"methods",title:"Mathematical Methods 3/4",description:"A clear path through key VCE Mathematical Methods concepts.",modules:[{id:"differentiation",course_id:"methods",title:"Differentiation",position:0,lessons:[
  sample("introduction","Introduction to Differentiation","Understand the derivative as the gradient of a curve at a point.","Differentiation describes how quickly a function changes. The derivative f′(x) gives the gradient of the tangent at x. Positive derivatives mean a function is increasing; negative derivatives mean it is decreasing.","If f(x) = x², then f′(x) = 2x. At x = 2, the tangent gradient is f′(2) = 4.",[{id:"q1",prompt:"What does f′(3) represent?",options:["Area under the curve","Gradient of the tangent at x = 3","Value of f(3)","The x-intercept"],correct_index:1,explanation:"The derivative at a point is the instantaneous gradient there."},{id:"q2",prompt:"If f′(x) < 0, the function is…",options:["Increasing","Constant","Decreasing","Undefined"],correct_index:2,explanation:"A negative gradient means the function decreases as x increases."}],0),
@@ -112,10 +111,13 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const [openedLesson,setOpenedLesson]=useState<{id:string;version:number;revision:number;lesson?:Lesson;error?:string}>();
  const [targetQuestion,setTargetQuestion]=useState<string|null>(null);
  const [lessonRevision,setLessonRevision]=useState(0);
- const [dashboardProgress,setDashboardProgress]=useState<{scope:string;index:QuestionIndexRow[];attempts:TaskAttempt[];error?:string}>();
+ const [dashboardProgress,setDashboardProgress]=useState<{scope:string;index:DashboardQuestion[];error?:string}>();
  const [dashboardRevision,setDashboardRevision]=useState(0);
  const [reviewOpen,setReviewOpen]=useState(false);
  const [flagsOpen,setFlagsOpen]=useState(false);
+ const [overview,setOverview]=useState<Awaited<ReturnType<typeof tutorOverview>>>();
+ const [overviewError,setOverviewError]=useState(false);
+ const [overviewRevision,setOverviewRevision]=useState(0);
  const [sectionRevision,setSectionRevision]=useState(0);
  const [sectionData,setSectionData]=useState<{scope:string;courses:Course[];attempts:ReviewAttempt[];progress:any[];error?:string}>();
  const loadRevision=useRef(0);
@@ -135,7 +137,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  useEffect(()=>{const frame=window.requestAnimationFrame(()=>{try{const saved=window.localStorage.getItem(themeStorageKey);setStudentTheme(saved==="midnight"||!saved&&process.env.NEXT_PUBLIC_LMS_TARGET==="preview"?"midnight":"light")}catch{setStudentTheme("light")}});return()=>window.cancelAnimationFrame(frame)},[themeStorageKey]);
  function updateStudentTheme(value:"light"|"midnight"){setStudentTheme(value);try{window.localStorage.setItem(themeStorageKey,value)}catch{setMessage("This browser could not save your appearance preference.")}}
  const activeStudentId=useRef(userId);activeStudentId.current=userId;
- const visible=useMemo(()=>courses.filter(c=>isTutor||preview||enrolments.some(e=>e.student_id===userId&&e.course_id===c.id)),[courses,isTutor,preview,enrolments,userId]);
+ const visible=courses;
 
  const course=visible.find(c=>c.id===courseId),lesson=selection?.lesson??(course&&lessons(course).find(l=>l.id===lessonId)),module=course?.modules.find(m=>m.id===lesson?.module_id),ordered=course?lessons(course):[],index=ordered.findIndex(l=>l.id===lessonId);
  const sampleModuleGrid=process.env.NEXT_PUBLIC_LMS_TARGET==="preview"&&course?.id==="a1111111-1111-4111-8111-111111111111";
@@ -173,20 +175,20 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const recentDashboardTask=useMemo(()=>last?visible.flatMap(course=>course.modules.flatMap(chapter=>chapter.lessons.map(lesson=>({course,chapter,lesson}))))
   .find(task=>task.lesson.id===last):undefined,[visible,last]);
  const dashboardTask=useMemo(()=>recentDashboardTask??automaticNextTask(visible,completed,last),[recentDashboardTask,visible,completed,last]);
- const dashboardLessonIds=[...new Set([
+ const dashboardLessonIds=useMemo(()=>[...new Set([
   ...studentHomework.rows.filter(row=>!row.removed_at).map(row=>row.lesson_id),
   ...(dashboardTask?[dashboardTask.lesson.id]:[])
- ])].sort();
+ ])].sort(),[studentHomework.rows,dashboardTask]);
  const dashboardScope=JSON.stringify([userId,catalogueVersion,dashboardRevision,dashboardLessonIds]);
  const currentDashboard=dashboardProgress?.scope===dashboardScope?dashboardProgress:undefined;
  const dashboardIndex=useMemo(()=>groupRows(currentDashboard?.index??[],row=>row.lesson_id),[currentDashboard]);
  const homeworkCourses=useMemo(()=>visible.map(course=>({...course,modules:course.modules.map(chapter=>({...chapter,lessons:chapter.lessons.map(item=>({...item,questions:dashboardIndex.get(item.id)??item.questions}))}))})),[visible,dashboardIndex]);
  const lessonAnswers=useMemo(()=>answeredLessonQuestions(userId,attemptRecords),[userId,attemptRecords]);
  const homeworkAnswers=useMemo(()=>{
-  const answered=answeredLessonQuestions(userId,currentDashboard?.attempts??[]);
-  for(const id of lessonAnswers)answered.add(id);
+  const answered=new Set(lessonAnswers);
+  for(const question of currentDashboard?.index??[])if(question.answered)answered.add(question.id);
   return answered;
- },[userId,currentDashboard,lessonAnswers]);
+ },[currentDashboard,lessonAnswers]);
  const dashboardProgressReady=!db||!!currentDashboard&&!currentDashboard.error;
  const assignedHomework=useMemo(()=>extraTaskItems(studentHomework.rows,userId,homeworkCourses,completed,undefined,homeworkAnswers),[studentHomework.rows,userId,homeworkCourses,completed,homeworkAnswers]);
  const resumeIsAssigned=dashboardTask&&assignedHomework.some(item=>!item.completed&&item.task.lesson.id===dashboardTask.lesson.id);
@@ -207,8 +209,12 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const practiceName=structuredPractice?"core":"standard";
  const firstUnansweredCore=lesson?.questions.slice(0,8).find(q=>db?!lessonAnswers.has(q.id):answers[q.id]===undefined&&shortAnswers[q.id]===undefined);
  const questionHelp=(q:Q)=>lessonFlow.practice_help?.[q.id];
- const pct=(c:Course)=>lessons(c).length?Math.round(100*lessons(c).filter(l=>completed.includes(l.id)).length/lessons(c).length):0;
- const currentProfile=students.find(s=>s.id===userId);
+ const completedSet=useMemo(()=>new Set(completed),[completed]);
+ const pct=(c:Course)=>{
+  const items=lessons(c);
+  return items.length?Math.round(100*items.filter(l=>completedSet.has(l.id)).length/items.length):0;
+ };
+ const currentProfile=students.find(s=>s.id===userId)??profile;
  const accountEmail=page==="Account"?maskAccountEmail(session?.user?.email):"";
  const emailPrefix=(page==="Account"?accountEmail:session?.user?.email)?.split("@")[0];
  const sidebarProfileName=currentProfile?.full_name?.trim().replace(/(?:\s+[-–—]\s*student|\s+\(student\))$/i,"");
@@ -281,39 +287,44 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
    const profilesRead=isTutorLoad?listRows<any>((from,to)=>client.from("profiles").select("*").order("id").range(from,to)):
     profileOverride!==undefined?Promise.resolve(profileOverride?[profileOverride]:[]):
     listRows<any>((from,to)=>client.from("profiles").select("*").eq("id",requestedStudentId).range(from,to));
-   const enrolmentsRead=listRows<any>((from,to)=>(isTutorLoad?client.from("enrolments").select("student_id,course_id"):client.from("enrolments").select("student_id,course_id").eq("student_id",requestedStudentId)).order("student_id").order("course_id").range(from,to));
+   const enrolmentsRead=isTutorLoad?listRows<any>((from,to)=>client.from("enrolments").select("student_id,course_id")
+    .order("student_id").order("course_id").range(from,to)):Promise.resolve([]);
    const progressRead=isTutorLoad?Promise.resolve([]):lessonProgress(client,requestedStudentId);
-   function readCatalogue(courseIds?:string[]){
-    return listRows<any>((from,to)=>{
-     const request=client.from("courses").select("id,title,description,modules(id,course_id,title,position,lessons(id,module_id,title,position,questions(count)))");
-     return (courseIds?request.in("id",courseIds):request).order("created_at").order("id").range(from,to);
-    });
-   }
-   const catalogueRead=isTutorLoad?readCatalogue():enrolmentsRead.then(rows=>{
-    const ids=[...new Set<string>(rows.map(row=>row.course_id))];
-    return ids.length?readCatalogue(ids):[];
-   });
-   const [profiles,studentEnrolments,progressRows,courseRows]=await Promise.all([profilesRead,enrolmentsRead,progressRead,catalogueRead]);
+   const catalogueFields=`id,title,description,modules(id,course_id,title,position,lessons(id,module_id,title,position,questions(count)))`;
+   const catalogue=client.from("courses").select(isTutorLoad?catalogueFields:`${catalogueFields},enrolments!inner()`);
+   if(!isTutorLoad)catalogue.eq("enrolments.student_id",requestedStudentId);
+   catalogue.order("created_at").order("id");
+   const catalogueRead=listRows<any>((from,to)=>catalogue.range(from,to));
+   const [profiles,tutorEnrolments,progressRows,courseRows]=await Promise.all([profilesRead,enrolmentsRead,progressRead,catalogueRead]);
    if(!isCurrent())return;
    const inPosition=(left:{id:string;position:number},right:{id:string;position:number})=>left.position-right.position||left.id.localeCompare(right.id);
    setCourses(courseRows.map(c=>({...c,modules:[...(c.modules??[])].sort(inPosition).map(m=>({...m,lessons:[...(m.lessons??[])].sort(inPosition).map(l=>({
     id:l.id,module_id:l.module_id,title:l.title,position:l.position,objective:"",notes:"",worked_example:"",video_url:null,resources:[],questions:[],questionCount:l.questions?.[0]?.count??0
    }))}))})));
-   setStudents(profiles);setEnrolments(studentEnrolments);setRecords(progressRows);
+   setStudents(profiles);setEnrolments(tutorEnrolments);setRecords(progressRows);
    setCompleted(progressRows.filter(row=>row.completed_at).map(row=>row.lesson_id));
    setLast([...progressRows].sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id??null);
    setCatalogueReady(true);setCatalogueVersion(value=>value+1);
   }catch(error){if(isCurrent()){const message=error instanceof Error?error.message:"Your courses could not be loaded.";setActivityLoadError(message);setMessage(message)}}
  }
- useEffect(()=>{if(db&&session)void load(initialRole,profile)},[session?.user.id]);
+ const needsCatalogue=!isTutor||page!=="Dashboard"||flagsOpen;
+ useEffect(()=>{
+  if(db&&session&&needsCatalogue&&!catalogueReady)void load(initialRole,profile);
+ },[session?.user.id,initialRole,needsCatalogue,catalogueReady]);
+ useEffect(()=>{
+  if(!db||!session||!isTutor||catalogueReady||page!=="Dashboard"||readWorkspaceLocation(window.location.search,true).page!=="Dashboard")return;
+  let active=true;
+  setOverviewError(false);
+  void tutorOverview(db).then(totals=>{if(active)setOverview(totals)},()=>{if(active)setOverviewError(true)});
+  return()=>{active=false};
+ },[session?.user.id,isTutor,page,catalogueReady,overviewRevision]);
  useEffect(()=>{
   if(!db||isTutor||!catalogueReady||studentHomework.loading||studentHomework.error)return;
   let active=true;
   const client=db,scope=dashboardScope;
-  // Only the current and assigned topics need a question-level readiness summary.
-  void Promise.all([questionIndex(client,dashboardLessonIds),focusedAttempts(client,dashboardLessonIds,userId)]).then(([index,attempts])=>{
-   if(active)setDashboardProgress({scope,index,attempts});
-  }).catch(error=>{if(active)setDashboardProgress({scope,index:[],attempts:[],error:error.message})});
+  void dashboardQuestions(client,dashboardLessonIds,userId).then(index=>{
+   if(active)setDashboardProgress({scope,index});
+  }).catch(error=>{if(active)setDashboardProgress({scope,index:[],error:error.message})});
   return()=>{active=false};
  },[dashboardScope,studentHomework.loading,studentHomework.error,isTutor,catalogueReady]);
  useEffect(()=>{
@@ -348,11 +359,10 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
     if(result.error)throw Error(result.error.message);
     return result.data??[];
    }));
-  const attempts=sectionKey==="progress"||sectionKey==="analytics"||sectionKey==="leaderboard"?
-   fetchAllAttempts(client,isTutor?undefined:userId).then(result=>{
-    if(result.error)throw Error(result.error.message);
-    return result.data??[];
-   }):Promise.resolve([]);
+  const attemptQuery=client.from("practice_attempts").select("*").order("attempted_at").order("id");
+  if(!isTutor)attemptQuery.eq("student_id",userId);
+  const attempts=sectionKey==="progress"||sectionKey==="analytics"||sectionKey==="leaderboard"?listRows<ReviewAttempt>((from,to)=>
+   attemptQuery.range(from,to)):Promise.resolve([]);
   void Promise.all([questions,attempts,sectionKey==="analytics"?lessonProgress(client):Promise.resolve(records)]).then(([questions,attempts,progress])=>{
    if(!active)return;
    const index=groupRows(questions,row=>row.lesson_id);
@@ -435,7 +445,11 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  db&&(!activeSection||activeSection.error)?<p role="status">{activeSection?.error||"Loading mistake reviews…"}{activeSection?.error&&<Button variant="outline" onClick={()=>setSectionRevision(value=>value+1)}>Try again</Button>}</p>:
  <MistakeReview presentation="dashboard" onRefreshContent={load} key={userId} client={db} studentId={userId} entries={reviewEntries} onOpenLesson={entry=>{const c=visible.find(course=>course.id===entry.courseId),l=c&&lessons(c).find(item=>item.id===entry.lesson.id);if(c&&l)void openLesson(c,l)}} onSaved={result=>setReviewAttemptRecords(rows=>rows.some(row=>row.id===result.attempt.id)?rows:[...rows,result.attempt])}/>}
  </section></div></div>)}
- {page==="Dashboard"&&isTutor&&<><Heading eyebrow="TUTOR WORKSPACE" title="Overview" description="Manage lessons and follow student progress."/><div className="stats"><div><strong>{courses.length}</strong><span>Courses</span></div><div><strong>{students.filter(s=>enrolments.some(e=>e.student_id===s.id)).length}</strong><span>Enrolled students</span></div><div><strong>{courses.reduce((n,c)=>n+lessons(c).length,0)}</strong><span>Lessons</span></div></div>{db&&<details className="flagged-questions-disclosure" open={flagsOpen} onToggle={event=>setFlagsOpen(event.currentTarget.open)}><summary>Flagged questions</summary>{flagsOpen&&<FlaggedQuestions key={userId} actorId={userId} client={db} students={students} courses={courses} attempts={attemptRecords} onOpen={openFlaggedQuestion}/>}</details>}<section><div className="report-dashboard-link"><div><h2>Reported problems</h2><p>Review new student reports and access their full history.</p></div><Button variant="outline" onClick={()=>setPage("Reported Problems")}>Open reports</Button></div></section><section><div className="report-dashboard-link"><div><h2>Student tasks</h2><p>The next subchapter is automatic. Add extra practice from each student’s enrolled courses.</p></div><Button variant="outline" onClick={()=>setPage("Students")}>Manage student tasks</Button></div></section><section><div className="section-head"><h2>Courses</h2><NewCourseButton onCreate={addCourse}/></div><div className="cards">{courses.map(c=><CourseCard key={c.id} c={c} open={()=>openCourse(c.id)}/>)}</div></section></>}
+ {page==="Dashboard"&&isTutor&&<><Heading eyebrow="TUTOR WORKSPACE" title="Overview" description="Manage lessons and follow student progress."/><div className="stats" aria-busy={!!db&&!catalogueReady&&!overview&&!overviewError}>
+ <div><strong>{catalogueReady||!db?courses.length:overview?.courses??"—"}</strong><span>Courses</span></div>
+ <div><strong>{catalogueReady||!db?new Set(enrolments.map(row=>row.student_id)).size:overview?.students??"—"}</strong><span>Enrolled students</span></div>
+ <div><strong>{catalogueReady||!db?courses.reduce((total,c)=>total+lessons(c).length,0):overview?.lessons??"—"}</strong><span>Lessons</span></div>
+ </div>{!catalogueReady&&overviewError&&<p role="alert">Overview totals could not be loaded. <Button variant="outline" onClick={()=>setOverviewRevision(value=>value+1)}>Try again</Button></p>}{db&&<details className="flagged-questions-disclosure" open={flagsOpen} onToggle={event=>setFlagsOpen(event.currentTarget.open)}><summary>Flagged questions</summary>{flagsOpen&&(catalogueStatus||<FlaggedQuestions key={userId} actorId={userId} client={db} students={students} courses={courses} attempts={attemptRecords} onOpen={openFlaggedQuestion}/>)}</details>}<section><div className="report-dashboard-link"><div><h2>Reported problems</h2><p>Review new student reports and access their full history.</p></div><Button variant="outline" onClick={()=>setPage("Reported Problems")}>Open reports</Button></div></section><section><div className="report-dashboard-link"><div><h2>Student tasks</h2><p>The next subchapter is automatic. Add extra practice from each student’s enrolled courses.</p></div><Button variant="outline" onClick={()=>setPage("Students")}>Manage student tasks</Button></div></section><section><div className="section-head"><h2>Courses</h2><NewCourseButton onCreate={addCourse}/></div><div className="cards">{courses.map(c=><CourseCard key={c.id} c={c} open={()=>openCourse(c.id)}/>)}</div></section></>}
  {page==="Courses"&&isTutor&&(catalogueStatus||<>{year10Rollout.identificationIssue&&<p className="muted">{year10Rollout.identificationIssue}</p>}<Heading eyebrow="COURSE LIBRARY" title="Courses" description="Create and organise your teaching content."/><NewCourseButton onCreate={addCourse}/><div className="cards spaced">{visible.map(c=><CourseCard key={c.id} c={c} open={()=>openCourse(c.id)}/>)}</div></>)}
  {(page==="Course"||page==="Lesson")&&(!course||page==="Lesson"&&index<0)&&
   (catalogueStatus||<section><h1>{page==="Lesson"?"Lesson unavailable":"Course unavailable"}</h1>
@@ -511,7 +525,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   onCourseRemoved={()=>{setCourseId(null);setPage("Courses")}}/>)}
  {page==="Practice tests"&&(catalogueStatus||<PracticeTests key={userId} client={db} userId={userId}
    tutor={isTutor} courses={visible} students={students} email={session?.user.email??""}/>)}
- {page==="Announcements"&&<Announcements key={userId} client={db} canPublish={isTutor&&currentProfile?.role==="tutor"} students={isTutor?students:[]}/>}
+ {page==="Announcements"&&((isTutor&&catalogueStatus)||<Announcements key={userId} client={db} canPublish={isTutor&&currentProfile?.role==="tutor"} students={isTutor?students:[]}/>)}
  {page==="Account"&&<><Heading eyebrow="ACCOUNT" title="Your account"/><div className="account-card" data-proximity-glow={isTutor?undefined:""}>{isTutor?<span className="avatar">T</span>:<StudentAvatar avatarKey={currentProfile?.avatar_key} name={currentProfile?.full_name||"Student"}/>}<div><strong>{currentProfile?.full_name||(db?(isTutor?"Tutor account":"Student account"):"Preview account")}</strong><p>{isTutor?"Tutor":currentProfile?.year_level||"Student"}</p>{accountEmail&&<p className="break-all"><strong>Email</strong> {accountEmail}</p>}</div></div>{!isTutor&&<section className="appearance-card" data-proximity-glow="" aria-labelledby="appearance-heading"><div><h2 id="appearance-heading">Appearance</h2><p>Choose the study view that feels right for you.</p></div><label htmlFor="student-theme">Colour scheme<select id="student-theme" value={studentTheme} onChange={event=>updateStudentTheme(event.target.value as "light"|"midnight")}><option value="light">Classic light</option><option value="midnight">Midnight study</option></select></label></section>}{!isTutor&&<StudentProfileEditor key={students.find(s=>s.id===userId)?.id||"student-profile"} profile={students.find(s=>s.id===userId)} onSave={saveStudentProfile}/ >}{db&&url&&key&&<AccountPasswordForm key={"account-password:"+userId} client={db} backendUrl={url} publicKey={key} userId={userId}/>}
  {db?<Button variant="outline" onClick={()=>void db?.auth.signOut()}>Sign out</Button>:<p className="muted">Preview changes last only while this page is open. Connect Supabase for real accounts and saved progress.</p>}</>}
  </Suspense></main></div>{viewing&&db&&<Suspense fallback={<p role="status">Opening document…</p>}><PdfViewer client={db} path={viewing.path} title={viewing.title} onClose={()=>setViewing(null)}/></Suspense>}</div>

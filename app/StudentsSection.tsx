@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 import {StudentAvatar} from "./StudentAvatar";
-import {TutorHomeworkWorkspace} from "./NextTasks";
+import {TutorHomeworkWorkspace} from "./TutorHomeworkWorkspace";
 import {answeredLessonQuestions,assignmentDeadline,automaticNextTask,extraTaskItems,type ExtraTask} from "./next-tasks";
 import {activeTutorTasks,focusedAttempts,groupRows,lessonProgress,questionIndex,tutorStudentRoster,setMyStudent,type QuestionIndexRow} from "./workspace-data";
 import type {TaskCourse,TaskAttempt} from "./next-tasks";

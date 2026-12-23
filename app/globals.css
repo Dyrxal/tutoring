@@ -1,6 +1,10 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "../vendor/shadcn-tailwind-4.13.0.css";
+@source "./**/*.tsx";
+/* Application UI primitives. Starter components outside this list are not bundled. */
+@source "../components/ui/button.tsx";
+@source "../components/ui/progress.tsx";
 .report-saved-note{margin:18px 0;padding:16px;border:1px solid #d6e1ed;border-radius:9px;background:#f7faff;min-width:0}.report-saved-note>strong{font-size:14px;color:#334761}.report-saved-note p{margin:10px 0;font-size:14px}.report-saved-note small{font-size:12px;line-height:1.7;color:#60738c;overflow-wrap:anywhere}.report-note-hint{font-size:12px;line-height:1.7;color:#60738c;margin:8px 0}.report-save-confirmation{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px;border:1px solid #d6e1ed;background:#eef5fd;border-radius:9px;margin:16px 0;font-size:14px;line-height:1.7}.report-save-confirmation>span{flex:1;min-width:160px}.review-error-details{margin:12px 0;font-size:12px;line-height:1.7;overflow-wrap:anywhere}.review-error-details summary{cursor:pointer;font-weight:600}.review-error-details pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 /* Year 9 1A spaced-review pilot: optional, separate from lesson completion. */
 .mistake-review,.tutor-mistake-review{min-width:0;padding:24px;border:1px solid #dce5ef;border-radius:12px;background:#fff;margin:24px 0}.mistake-review>.section-head,.tutor-mistake-review>.section-head{align-items:flex-start;flex-wrap:wrap;gap:16px}.mistake-review h2,.tutor-mistake-review h2{font-size:20px;margin:6px 0}.mistake-review .muted,.tutor-mistake-review .muted{font-size:13px;color:#60738c;line-height:1.7}.review-due-summary{font-size:16px;line-height:1.7}.review-more{border-top:1px solid #e2e8f0;padding-top:16px;margin-top:20px}.review-more>div{margin-top:18px;min-width:0}.review-more h3,.review-repeated h3{font-size:16px;line-height:1.6}.review-future-options{border:1px solid #dce5ef;border-radius:8px;padding:14px;min-width:0}.review-future-options legend{padding:0 6px;font-weight:600;font-size:14px}.review-chapter-filter{display:grid;gap:8px;max-width:100%;margin:16px 0;font-size:13px;font-weight:600}.review-chapter-filter select{min-width:0;width:100%;max-width:100%;border:1px solid #cbd8e8;border-radius:7px;font:inherit;font-size:16px;padding:10px;color:#334761;background:white}.review-session{background:#f8fafc;border:1px solid #dfe7ef;border-radius:10px;margin:20px 0;padding:20px;min-width:0}.review-session-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:16px}.review-session-head h3{font-size:16px;margin:0}.review-question{background:white;border:1px solid #dce5ef;border-radius:9px;padding:20px;min-width:0}.review-question h3{line-height:1.7;overflow-wrap:anywhere}.review-context{font-size:12px;color:#60738c;line-height:1.7;overflow-wrap:anywhere;margin:8px 0}.review-answer-fieldset{border:0;padding:0;margin:0;min-width:0}.review-answer-fieldset .options>button{min-width:0;overflow-wrap:anywhere;white-space:normal}.review-answer-fieldset .options>button .math-text{min-width:0;text-align:center}.review-selected{outline:2px solid #5b78a0;outline-offset:1px}.review-support{margin-top:20px}.review-result-next{border-top:1px solid #e2e8f0;margin-top:20px;padding-top:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}.review-result-next p{font-size:14px;line-height:1.7;min-width:0;flex:1;flex-basis:230px}.review-batch-finished p{font-size:14px;line-height:1.7}.mistake-review .report-error{padding:14px;line-height:1.7;overflow-wrap:anywhere}.review-tutor-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px}.review-tutor-metrics>div{padding:14px;background:#f8fafc;border-radius:8px;min-width:0}.review-tutor-metrics strong{font-size:23px;display:block}.review-tutor-metrics span{font-size:12px;line-height:1.6;color:#60738c;display:block;margin-top:7px}.review-repeated{padding:16px;background:#f6f2fb;border:1px solid #c9b9e8;border-radius:8px;margin:18px 0;font-size:13px;line-height:1.7}.review-history,.review-settings{border-top:1px solid #e2e8f0;padding-top:14px;margin-top:18px}.review-history>summary,.review-settings>summary,.review-question-history>summary{cursor:pointer;font-size:14px;font-weight:600;line-height:1.7;padding:8px 0}.review-question-history{border:1px solid #dce5ef;border-radius:8px;padding:14px;margin-top:14px;min-width:0}.review-question-history h3{font-size:15px;line-height:1.7;overflow-wrap:anywhere}.review-question-history p{font-size:13px;line-height:1.8;overflow-wrap:anywhere}.review-question-history summary small{display:block;font-size:12px;color:#60738c;font-weight:400}.review-attempt-history{list-style:none;padding:0;margin:16px 0 0}.review-attempt-history li{border-top:1px solid #e2e8f0;padding:12px 0}.review-attempt-history li>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;font-size:12px;line-height:1.7}.review-attempt-history li span,.review-attempt-history small{font-size:12px;color:#60738c}.review-settings form{display:flex;align-items:flex-end;flex-wrap:wrap;gap:14px;margin:14px 0}.review-settings label{display:grid;gap:8px;flex:1;min-width:180px;font-size:13px}.review-settings input{font-size:16px;border:1px solid #cbd8e8;border-radius:7px;max-width:100%;width:100%;padding:10px}.mistake-review :focus-visible,.tutor-mistake-review :focus-visible{outline:2px solid #4b76b5;outline-offset:3px}.mistake-review button,.tutor-mistake-review button{white-space:normal;min-height:36px;height:auto;max-width:100%}@media(max-width:700px){.review-tutor-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.mistake-review,.tutor-mistake-review{padding:16px}.review-session{padding:12px}.review-question{padding:14px}.review-future-options{padding:10px}.review-settings label{min-width:0;flex-basis:100%}.review-result-next>button{width:100%}.mistake-review .buttons,.review-batch-finished .buttons{flex-wrap:wrap}.mistake-review .short-answer-form>div{flex-wrap:wrap}.mistake-review .short-answer-form input{min-width:0;flex:1;flex-basis:160px}}
@@ -223,110 +227,7 @@
 .shell[data-student-theme="midnight"] :focus-visible{outline-color:#bed8f0}
 @media(max-width:700px){.shell[data-student-theme="midnight"] .appearance-card{align-items:stretch}.shell[data-student-theme="midnight"] .appearance-card label{min-width:0;width:100%}}
 
-/* Light version pilot: editorial study-room styling for student landing/course pages and Year 9 1A. */
-.shell[data-student-theme="light-version"]{
-  color-scheme:light;
-  --background:#f3f0e7;--foreground:#292b24;--card:#fffdf8;--card-foreground:#292b24;
-  --popover:#fffdf8;--popover-foreground:#292b24;--primary:#586345;--primary-foreground:#fffdf8;
-  --secondary:#e9e7dc;--secondary-foreground:#47513a;--muted:#ece9df;--muted-foreground:#5e6257;
-  --accent:#e5e7db;--accent-foreground:#465239;--destructive:#9e5140;--border:#ddd8ca;--input:#cfcabc;--ring:#74805e;
-  --sidebar:#f8f6ef;--sidebar-foreground:#34372e;--sidebar-primary:#596547;--sidebar-primary-foreground:#fffdf8;
-  --sidebar-accent:#e9e8dc;--sidebar-accent-foreground:#45513a;--sidebar-border:#e1ddcf;--sidebar-ring:#74805e;
-  background:var(--background);color:var(--foreground)
-}
-.shell[data-student-theme="light-version"] .workspace{background:#f3f0e7}
-.shell[data-student-theme="light-version"] .sidebar,.shell[data-student-theme="light-version"] .topbar{background:#f8f6ef;border-color:#e1ddcf;color:#56594f}
-.shell[data-student-theme="light-version"] .brand{color:#33372c}
-.shell[data-student-theme="light-version"] .brand-mark path{fill:#46513b}
-.shell[data-student-theme="light-version"] .side-label{color:#747667}
-.shell[data-student-theme="light-version"] .sidebar nav button{color:#55594e}
-.shell[data-student-theme="light-version"] .sidebar nav button:hover,.shell[data-student-theme="light-version"] .sidebar nav button.active{background:#e7e7d9;color:#414b35}
-.shell[data-student-theme="light-version"] .side-foot{border-color:#e1ddcf;color:#35382f}
-.shell[data-student-theme="light-version"] .side-foot small{color:#666a5c}
-.shell[data-student-theme="light-version"] .avatar{background:#e6e5d7;color:#45513a}
-.shell[data-student-theme="light-version"] .mobile-menu{color:#444a39}
-.shell[data-student-theme="light-version"]:where(:not(.student-account-light-pilot)) .content{max-width:1320px}
-.shell[data-student-theme="light-version"]:where(:not(.student-account-light-pilot)) .content> .heading,
-.shell[data-student-theme="light-version"] .course-head,
-.shell[data-student-theme="light-version"] .lesson-heading{
-  position:relative;isolation:isolate;overflow:hidden;min-height:242px;padding:clamp(24px,4vw,44px);border:1px solid #ded8c8;border-radius:18px;
-  background-color:#eee9dc;background-image:linear-gradient(90deg,rgba(247,244,235,.97) 0%,rgba(247,244,235,.91) 39%,rgba(247,244,235,.26) 100%),url("/study-table-banner.webp");
-  background-position:center,center 54%;background-size:cover,cover;box-shadow:0 12px 30px rgba(56,49,32,.07)
-}
-.shell[data-student-theme="light-version"]:where(:not(.student-account-light-pilot)) .content>.heading{display:flex;flex-direction:column;justify-content:center;margin-bottom:34px}
-.shell[data-student-theme="light-version"] .course-head{padding:clamp(24px,4vw,42px);margin-bottom:38px}
-.shell[data-student-theme="light-version"] .lesson-heading{margin-bottom:32px;align-items:center}
-.shell[data-student-theme="light-version"] .heading .eyebrow,.shell[data-student-theme="light-version"] .eyebrow{color:#626a50}
-.shell[data-student-theme="light-version"]:where(:not(.student-account-light-pilot)) .heading h1{font-family:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;font-size:clamp(38px,5.4vw,66px);font-weight:500;letter-spacing:-.035em;line-height:1.02;color:#292b24;margin:9px 0 12px;max-width:16ch;text-wrap:balance}
-.shell[data-student-theme="light-version"] .heading p{max-width:58ch;color:#505449;font-size:16px;line-height:1.7}
-.shell[data-student-theme="light-version"] .course-head .heading,.shell[data-student-theme="light-version"] .lesson-heading .heading{background:transparent;border:0;box-shadow:none;min-height:0;padding:0;overflow:visible;margin:0 0 18px}
-.shell[data-student-theme="light-version"] h2,.shell[data-student-theme="light-version"] h3,.shell[data-student-theme="light-version"] h4{color:#303329}
-.shell[data-student-theme="light-version"] section>h2,.shell[data-student-theme="light-version"] .section-head h2{font-family:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;font-weight:500;font-size:25px;letter-spacing:-.02em}
-.shell[data-student-theme="light-version"] .heading p,.shell[data-student-theme="light-version"] .muted,.shell[data-student-theme="light-version"] .module-top small,.shell[data-student-theme="light-version"] .lesson-row small{color:#575b50}.shell[data-student-theme="light-version"] .module,.shell[data-student-theme="light-version"] .learning-card,
-.shell[data-student-theme="light-version"] .lesson-section,.shell[data-student-theme="light-version"] .account-card,.shell[data-student-theme="light-version"] .progress-card,
-.shell[data-student-theme="light-version"] .content-list,.shell[data-student-theme="light-version"] .sticky,.shell[data-student-theme="light-version"] .practice-activity,
-.shell[data-student-theme="light-version"] .mistake-review,.shell[data-student-theme="light-version"] .next-task-primary,.shell[data-student-theme="light-version"] .report-dashboard-link{
-  background:#fffdf8;border-color:#e0dacb;color:#292b24;box-shadow:0 7px 20px rgba(56,49,32,.045)
-}.shell[data-student-theme="light-version"] .module-edit{color:#4d5a3e}.shell[data-student-theme="light-version"] .module-header .module-edit:hover{background:#ececdf}
-.shell[data-student-theme="light-version"] .progress-track,.shell[data-student-theme="light-version"] [role="progressbar"]{background:#e4e2d8}
-.shell[data-student-theme="light-version"] .module-top{background:#fffdf8;color:#303329}
-.shell[data-student-theme="light-version"] .module-top:hover,.shell[data-student-theme="light-version"] .lesson-row:hover,.shell[data-student-theme="light-version"] .add-row:hover{background:#f0efe7}
-.shell[data-student-theme="light-version"] .module-lessons,.shell[data-student-theme="light-version"] .lesson-row,.shell[data-student-theme="light-version"] .student-course,
-.shell[data-student-theme="light-version"] .outline,.shell[data-student-theme="light-version"] .outline button{border-color:#e1ddcf;color:#45483f}
-.shell[data-student-theme="light-version"] .lesson-row,.shell[data-student-theme="light-version"] .content-list button{background:#fffdf8;color:#41443b}
-.shell[data-student-theme="light-version"] .status{background:#f0eee5;border-color:#d8d4c6;color:#59604d}
-.shell[data-student-theme="light-version"] .status.done{background:#e5eadb;border-color:#bdc9aa;color:#45553b}
-.shell[data-student-theme="light-version"] .lesson-section.example,.shell[data-student-theme="light-version"] .learning-card.example{background:#f4f1e7;border-color:#e1dccd}
-.shell[data-student-theme="light-version"] .lesson-text,.shell[data-student-theme="light-version"] .learning-hint{color:#464a40}
-.shell[data-student-theme="light-version"] .video-slot-empty{background:#f2efe5;border-color:#d6d1c2;color:#4e5247}
-.shell[data-student-theme="light-version"] .back,.shell[data-student-theme="light-version"] .core-resume-link,.shell[data-student-theme="light-version"] .practice-group-header button{color:#4d5b3e}
-.shell[data-student-theme="light-version"] .practice-group-core{background:#f8f8f1;border-color:#c7cbb9}
-.shell[data-student-theme="light-version"] .practice-group-header h3{color:#46513a}
-.shell[data-student-theme="light-version"] .practice-group-suggested{background:#F6F2FB;border-color:#C9B9E8}
-.shell[data-student-theme="light-version"] .practice-group-suggested .practice-group-header h3{color:#60488A}
-.shell[data-student-theme="light-version"] .practice-group-description,.shell[data-student-theme="light-version"] .core-local-progress,.shell[data-student-theme="light-version"] .core-completion-status,.shell[data-student-theme="light-version"] .core-completion-hint,.shell[data-student-theme="light-version"] .sign-reasoning-hint{color:#51564a}
-.shell[data-student-theme="light-version"] .question{border-color:#e2ddcf}
-.shell[data-student-theme="light-version"] .options button,.shell[data-student-theme="light-version"] .resource,.shell[data-student-theme="light-version"] .outline button.selected,
-.shell[data-student-theme="light-version"] .question-help,.shell[data-student-theme="light-version"] .lesson-help-menu{background:#fbfaf5;border-color:#ded9ca;color:#373a31}
-.shell[data-student-theme="light-version"] .options button:not(:disabled):hover{background:#f0efe7;border-color:#858a72}
-.shell[data-student-theme="light-version"] .options button>span:first-child{border-color:#c9c5b7;color:#4b5440}
-.shell[data-student-theme="light-version"] .completion-requirement,.shell[data-student-theme="light-version"] .lesson-aside .sticky p,.shell[data-student-theme="light-version"] .outline button,.shell[data-student-theme="light-version"] .question-help summary{color:#51564a}
-.shell[data-student-theme="light-version"] .core-completion{border-color:#c7cbb9}
-.shell[data-student-theme="light-version"] .notice{background:#f3efe1;border-color:#d8cfaa;color:#49452f}
-.shell[data-student-theme="light-version"] .appearance-card{background:#fffdf8;border-color:#e0dacb;color:#373a31}
-.shell[data-student-theme="light-version"] .appearance-card p,.shell[data-student-theme="light-version"] .appearance-card small{color:#55594e}
-.shell[data-student-theme="light-version"] input,.shell[data-student-theme="light-version"] textarea,.shell[data-student-theme="light-version"] select{background:#fffefa;border-color:#cfcabc;color:#292b24}
-.shell[data-student-theme="light-version"] .answer-save-error,.shell[data-student-theme="light-version"] .report-error{background:#fff1ed;border-color:#d9aaa0;color:#793b31}
-.shell[data-student-theme="light-version"] .feedback.right{background:#edf1e6;color:#3d5136}
-.shell[data-student-theme="light-version"] .feedback.wrong{background:#fff0ec;color:#7c382e}
-.shell[data-student-theme="light-version"] :focus-visible{outline:2px solid #697650;outline-offset:3px}
-.shell[data-student-theme="light-version"] ::selection{background:#dce1ce;color:#292b24}
-.shell[data-student-theme="light-version"] ::-webkit-scrollbar-thumb{background:#c8c4b5;border:3px solid #f3f0e7;border-radius:10px}
-@media(max-width:700px){.shell[data-student-theme="light-version"]:where(:not(.student-account-light-pilot)) .content{padding:24px 18px 64px}.shell[data-student-theme="light-version"]:where(:not(.student-account-light-pilot)) .content>.heading,.shell[data-student-theme="light-version"] .course-head,.shell[data-student-theme="light-version"] .lesson-heading{min-height:210px;padding:23px;background-image:linear-gradient(90deg,rgba(247,244,235,.97) 0%,rgba(247,244,235,.87) 55%,rgba(247,244,235,.48) 100%),url("/study-table-banner.webp");background-position:center,right 48%;}.shell[data-student-theme="light-version"]:where(:not(.student-account-light-pilot)) .heading h1{font-size:clamp(38px,10vw,54px)}.shell[data-student-theme="light-version"] .course-head .heading,.shell[data-student-theme="light-version"] .lesson-heading .heading{min-height:0;padding:0;background:none}.shell[data-student-theme="light-version"] .course-progress{flex-wrap:wrap}}
-
-/* Light version Account uses the shared settings layout and warm colours. */
-.student-account-light-pilot .heading h1{color:#292b24}
-.student-account-light-pilot .account-card,
-.student-account-light-pilot .appearance-card,
-.student-account-light-pilot .student-profile-editor{background:#fffdf8;border-color:#d8d1c2}
-.student-account-light-pilot .account-card p,
-.student-account-light-pilot .student-profile-editor p{color:#575b50}
-.student-account-light-pilot .avatar-choice-field legend{color:#34382d}
-.student-account-light-pilot .avatar-choices button{background:#fbfaf5;border-color:#ded9ca;color:#373a31}
-.student-account-light-pilot .avatar-choices button.selected{border-color:#596547;box-shadow:0 0 0 2px #d9ddce;color:#34382d}
-@media(max-width:700px){.student-account-light-pilot .appearance-card label{min-width:0;width:100%}}
-
 .midnight-student-brand{width:100%;display:flex;justify-content:flex-start}
-.student-progress-light-pilot .progress-page-heading{min-height:0;margin:12px 0 19px}
-.student-progress-light-pilot .progress-page-heading h1{font-family:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;font-size:clamp(50px,7.5vw,82px);font-weight:500;max-width:none}
-.student-progress-light-pilot .progress-page-heading p{color:#575b50}
-.student-progress-light-pilot .practice-activity{padding:24px 26px;margin:0 0 26px;background:rgba(255,253,248,.88);border-color:#d8d1c2;box-shadow:0 7px 20px rgba(56,49,32,.045)}
-.student-progress-light-pilot .activity-heading h2{font-family:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;font-size:29px;font-weight:500}
-.student-progress-light-pilot .student-progress-activity .activity-day-detail{background:rgba(255,253,248,.7);border-color:#ded8c9}
-.student-progress-light-pilot .student-progress-activity .activity-totals{grid-template-columns:repeat(2,minmax(0,1fr));border-color:#ded8c9}
-.student-progress-light-pilot .student-progress-activity .activity-totals strong{font-family:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;font-size:36px;font-weight:500;color:#303329}
-.student-progress-light-pilot .student-progress-activity .activity-totals span,.student-progress-light-pilot .student-progress-activity .activity-counting{color:#575b50}
-.student-progress-light-pilot .progress-card{border-color:#d8d1c2}
 
 /* Student dashboard structure, with the screenshot-matched treatment in Midnight Study. */
 .student-dashboard-home .content{max-width:1260px}
@@ -453,7 +354,6 @@
 @media(max-width:1100px){.student-dashboard-dark-pilot .student-dashboard-body{margin-left:30px;margin-right:30px}.student-dashboard-dark-pilot .student-dashboard-hero{padding-left:30px;padding-right:30px}}
 @media(max-width:800px){.student-dashboard-dark-pilot .topbar{display:flex;background:#0d1317;border-color:#27343b;color:#c1d0d6}.student-dashboard-dark-pilot .mobile-menu{color:#c7dce5}.student-dashboard-dark-pilot .content{padding:0 22px 58px}.student-dashboard-dark-pilot .student-dashboard-hero{padding:24px 0 0}.student-dashboard-dark-pilot .student-dashboard-body{margin:0;padding-top:24px;gap:30px}.student-dashboard-dark-pilot .student-dashboard-lesson-card{gap:18px}}
 @media(max-width:600px){.student-dashboard-home .student-dashboard-course-grid{grid-template-columns:minmax(0,1fr)}.student-dashboard-home .dashboard-section-heading{align-items:flex-start}.student-dashboard-dark-pilot .content{padding:0 16px 48px}.student-dashboard-dark-pilot .student-dashboard-lesson-card{align-items:stretch;flex-direction:column;padding:20px;min-height:0;gap:18px}.student-dashboard-dark-pilot .dashboard-continue-button{width:100%}.student-dashboard-dark-pilot .student-dashboard-course-card{min-height:190px;padding:18px 18px 0}.student-dashboard-dark-pilot .mistake-review-dashboard{padding:15px}.student-dashboard-dark-pilot .mistake-review-dashboard .section-head{flex-wrap:wrap}.student-dashboard-dark-pilot .mistake-review-dashboard .review-primary-action{width:100%}.student-dashboard-dark-pilot .mistake-review-dashboard .review-due-summary{margin:7px 0 0 52px}}
-@media(max-width:700px){.student-progress-light-pilot .progress-page-heading{margin:0 0 15px}.student-progress-light-pilot .progress-page-heading h1{font-size:clamp(46px,12vw,64px)}.student-progress-light-pilot .practice-activity{padding:16px 14px}.student-progress-light-pilot .student-progress-activity .activity-day-detail{min-height:0}.student-progress-light-pilot .student-progress-activity .activity-totals{gap:10px}.student-progress-light-pilot .student-progress-activity .activity-totals strong{font-size:30px}}
 .student-progress-activity-layout{grid-template-columns:minmax(0,1fr) minmax(250px,.95fr)}
 @media(max-width:820px){.student-progress-activity-layout{grid-template-columns:minmax(0,1fr);gap:14px}.activity-calendar-group{max-width:none}.student-progress-activity .activity-calendar{max-width:520px}.student-progress-activity .activity-day-detail{min-height:0}}
 

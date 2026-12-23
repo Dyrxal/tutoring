@@ -1,5 +1,6 @@
 "use client";
 
+import "./leaderboard.css";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {useEffect,useState,type ReactNode} from "react";
 import {ArrowRight,CalendarDays,Crown,Megaphone,Target} from "lucide-react";

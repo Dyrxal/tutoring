@@ -1,5 +1,6 @@
 "use client";
 
+import "./graph-plot.css";
 import {useEffect,useId,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {coordinate,curveFromPlot,decodePlot,encodePlot,evaluatePolynomial,plotTargets,type GraphPlotSpec,type Point,type Polynomial} from "./graph-plot";
