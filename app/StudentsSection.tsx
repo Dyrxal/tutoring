@@ -37,6 +37,7 @@ export function StudentsSection({students,tutors,courses,enrolments,db,userId,en
  const [enrolOpen,setEnrolOpen]=useState(false);
  const [courseId,setCourseId]=useState("");
  const [onlyMine,setOnlyMine]=useState(true);
+ const [search,setSearch]=useState("");
  const [filter,setFilter]=useState<HomeworkFilter|null>(null);
  const [tutorLinks,setTutorLinks]=useState<Awaited<ReturnType<typeof tutorStudentRoster>>>([]);
  const [listStatus,setListStatus]=useState<ListStatus>(db?"loading":"ready");
@@ -119,7 +120,9 @@ export function StudentsSection({students,tutors,courses,enrolments,db,userId,en
   const progress=groupRows(data?.progress??[],row=>row.student_id);
   const indexedCourses=includeIndex(courses,data?.index??[]);
   const shownStudents=onlyMine?students.filter(row=>myStudentIds.has(row.id)):students;
+  const nameQuery=search.trim().toLowerCase().replace(/\s+/g," ");
   const rows=shownStudents.flatMap(row=>{
+   if(nameQuery&&!displayName(row).toLowerCase().replace(/\s+/g," ").includes(nameQuery))return [];
    const enrolled=enrolledCourses(indexedCourses,enrolments,row.id);
    const assigned=extraTaskItems(taskRows.get(row.id)??[],row.id,enrolled,
     (progress.get(row.id)??[]).filter(item=>item.completed_at).map(item=>item.lesson_id),undefined,answeredLessonQuestions(row.id,attempts.get(row.id)??[])).filter(item=>!item.completed);
@@ -139,6 +142,9 @@ export function StudentsSection({students,tutors,courses,enrolments,db,userId,en
       disabled={!!db&&!data} onClick={()=>setFilter(filter===option?null:option)}>{option}</Button>)}
     </div>
    </div>
+   <label className="tutor-roster-search">Search by student name
+    <input type="search" value={search} onChange={event=>setSearch(event.target.value)} autoComplete="off"/>
+   </label>
    {filter==="Needs follow-up"&&<p className="muted">Shows students with overdue or unstarted homework.</p>}
    {onlyMine&&listStatus==="loading"&&<p role="status">Loading My students…</p>}
    {listStatus==="error"&&<p role="alert">Tutor assignments could not be loaded. <Button variant="outline" onClick={()=>{setListStatus("loading");setListRevision(value=>value+1)}}>Try again</Button></p>}
@@ -146,7 +152,8 @@ export function StudentsSection({students,tutors,courses,enrolments,db,userId,en
    {activeRoster?.error&&<p role="alert">Homework summaries could not be loaded. <Button variant="outline" onClick={()=>setRevision(value=>value+1)}>Try again</Button></p>}
    {onlyMine&&listStatus==="ready"&&!shownStudents.length
     ?<p>No students on your list yet. <Button type="button" variant="outline" onClick={()=>setOnlyMine(false)}>Browse all students</Button></p>
-    :filter&&(!db||data)&&shownStudents.length>0&&!rows.length&&<p>No students match this filter.</p>}
+    :(nameQuery||filter)&&(!filter||!db||data)&&shownStudents.length>0&&!rows.length&&
+     <p role="status">No students match. <Button type="button" variant="outline" onClick={()=>{setSearch("");setFilter(null)}}>Clear filters</Button></p>}
    <div className="tutor-student-grid">
     {rows.map(({row,enrolled,groups})=>{
      const name=displayName(row);
