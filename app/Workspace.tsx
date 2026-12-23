@@ -1,5 +1,6 @@
 "use client";
 import "./shell.css";
+import {readWorkspaceLocation,workspaceLocation} from "./workspace-location";
 import {lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
 import {useProximityGlow} from "./use-proximity-glow";
 import type {Session} from "@supabase/supabase-js";
@@ -85,7 +86,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const [answerSaving,setAnswerSaving]=useState<Record<string,boolean>>({});
  const [answerErrors,setAnswerErrors]=useState<Record<string,string>>({});
  const courseOutlineAutoOpened=useRef(new Set<string>());
- const [role,setRole]=useState(initialRole),[page,setPage]=useState("Dashboard"),[courses,setCourses]=useState<Course[]>(db?[]:demo),[students,setStudents]=useState<any[]>([]),[enrolments,setEnrolments]=useState<any[]>([]),[records,setRecords]=useState<any[]>([]),[attemptRecords,setAttemptRecords]=useState<any[]>([]),[completed,setCompleted]=useState<string[]>([]),[last,setLast]=useState<string|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[shortAnswers,setShortAnswers]=useState<Record<string,{response:string;correct:boolean}>>({}),[courseId,setCourseId]=useState<string|null>(null),[lessonId,setLessonId]=useState<string|null>(null),[expanded,setExpanded]=useState<string|null>("differentiation"),[message,setMessage]=useState(""),[mobile,setMobile]=useState(false),[viewing,setViewing]=useState<{title:string;path:string}|null>(null),[editingLesson,setEditingLesson]=useState(false),[questionEditor,setQuestionEditor]=useState<string|null>(null),[studentTheme,setStudentTheme]=useState<"light"|"midnight">("light");
+ const [role,setRole]=useState(initialRole),[page,setPageState]=useState("Dashboard"),[courses,setCourses]=useState<Course[]>(db?[]:demo),[students,setStudents]=useState<any[]>([]),[enrolments,setEnrolments]=useState<any[]>([]),[records,setRecords]=useState<any[]>([]),[attemptRecords,setAttemptRecords]=useState<any[]>([]),[completed,setCompleted]=useState<string[]>([]),[last,setLast]=useState<string|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[shortAnswers,setShortAnswers]=useState<Record<string,{response:string;correct:boolean}>>({}),[courseId,setCourseId]=useState<string|null>(null),[lessonId,setLessonId]=useState<string|null>(null),[expanded,setExpanded]=useState<string|null>("differentiation"),[message,setMessage]=useState(""),[mobile,setMobile]=useState(false),[viewing,setViewing]=useState<{title:string;path:string}|null>(null),[editingLesson,setEditingLesson]=useState(false),[questionEditor,setQuestionEditor]=useState<string|null>(null),[studentTheme,setStudentTheme]=useState<"light"|"midnight">("light");
  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
  const menuTrigger=useRef<HTMLButtonElement>(null);
  const menuClose=useRef<HTMLButtonElement>(null);
@@ -226,7 +227,33 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const year9ChapterLessonOutlineDark=!isTutor&&studentTheme==="midnight"&&page==="Lesson"&&course?.id===textbookCourse?.id;
  const midnightStudentBrandPilot=!isTutor&&studentTheme==="midnight"&&(studentDashboardHome||year9CourseDarkPilot||year9LessonDarkPilot);
  const pilotShellClass=["shell",!isTutor&&sidebarCollapsed&&"student-sidebar-collapsed",studentDashboardHome&&"student-dashboard-home",studentDashboardDarkPilot&&"student-dashboard-dark-pilot",year9CourseDarkPilot&&"year9-course-dark-pilot",year9LessonDarkPilot&&"year9-1a-dark-pilot",year9ChapterLessonOutlineDark&&"year9-chapter-outline-dark"].filter(Boolean).join(" ");
- const openCourse=(id:string)=>{setHomeworkId(undefined);setCourseId(id);setLessonId(null);setPage("Course");setExpanded(courses.find(c=>c.id===id)?.modules[0]?.id||null)};
+ function setPage(next:string,course?:string,lesson?:string,assignment?:string){
+  const current=window.location;
+  const target=workspaceLocation(current.href,next,course,lesson,assignment);
+  if(target!==current.pathname+current.search+current.hash)history.pushState(null,"",target);
+  setPageState(next);
+ }
+ useEffect(()=>{
+  function restorePage(){
+   setLessonRevision(value=>value+1);
+   const route=readWorkspaceLocation(window.location.search,isTutor);
+   setPageState(route.page);
+   setCourseId(route.course??null);
+   setLessonId(route.lesson??null);
+   setHomeworkId(route.homework);
+   setResumeOnOpen(!!route.homework);
+   setTargetQuestion(null);
+   setEditingLesson(false);
+   setQuestionEditor(null);
+   setAnswers({});
+   setShortAnswers({});
+   setMobile(false);
+  }
+  restorePage();
+  window.addEventListener("popstate",restorePage);
+  return()=>window.removeEventListener("popstate",restorePage);
+ },[isTutor]);
+ const openCourse=(id:string)=>{setHomeworkId(undefined);setCourseId(id);setLessonId(null);setPage("Course",id);setExpanded(courses.find(c=>c.id===id)?.modules[0]?.id||null)};
  function openFlaggedQuestion(flag:{course_id:string|null;lesson_id:string|null;question_id:string|null}){
   const c=courses.find(c=>c.id===flag.course_id),l=c&&lessons(c).find(l=>l.id===flag.lesson_id);
   if(!c||!l){setMessage("This question is no longer available. The flag history is kept.");return}
@@ -236,7 +263,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  async function openLesson(c:TaskCourse,l:{id:string;title:string},assignmentId?:string,resume=false){
   setHomeworkId(assignmentId);setResumeOnOpen(resume||!!assignmentId);setTargetQuestion(null);
   if(l.id!==lessonId){setAnswers({});setShortAnswers({})}
-  setCourseId(c.id);setLessonId(l.id);setLast(l.id);setEditingLesson(false);setQuestionEditor(null);setPage("Lesson");
+  setCourseId(c.id);setLessonId(l.id);setLast(l.id);setEditingLesson(false);setQuestionEditor(null);setPage("Lesson",c.id,l.id,assignmentId);
   setLessonRevision(value=>value+1);
   if(db&&!isTutor){
    const {error}=await db.from("lesson_progress").upsert({student_id:userId,lesson_id:l.id,last_accessed_at:new Date().toISOString()},{onConflict:"student_id,lesson_id"});
@@ -292,7 +319,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   return()=>{active=false};
  },[dashboardScope,studentHomework.loading,studentHomework.error,isTutor,catalogueReady]);
  useEffect(()=>{
-  if(!db||page!=="Lesson"||!lessonId)return;
+  if(!db||page!=="Lesson"||!lessonId||index<0)return;
   let active=true;
   const client=db,id=lessonId,version=catalogueVersion;
   setOpenedLesson(undefined);
@@ -313,7 +340,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
    setOpenedLesson({id,version,revision:lessonRevision,lesson:full,flagCourseId:flagScope?.data?.course_id});
   }).catch(error=>{if(active)setOpenedLesson({id,version,revision:lessonRevision,error:error.message})});
   return()=>{active=false};
- },[page,courseId,lessonId,lessonRevision,catalogueVersion,userId,isTutor]);
+ },[page,courseId,lessonId,index,lessonRevision,catalogueVersion,userId,isTutor]);
  useEffect(()=>{
   if(!db||!sectionKey||!catalogueReady)return;
   let active=true;
@@ -420,9 +447,14 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  </section></div></div>)}
  {page==="Dashboard"&&isTutor&&<><Heading eyebrow="TUTOR WORKSPACE" title="Overview" description="Manage lessons and follow student progress."/><div className="stats"><div><strong>{courses.length}</strong><span>Courses</span></div><div><strong>{students.filter(s=>enrolments.some(e=>e.student_id===s.id)).length}</strong><span>Enrolled students</span></div><div><strong>{courses.reduce((n,c)=>n+lessons(c).length,0)}</strong><span>Lessons</span></div></div>{db&&<details className="flagged-questions-disclosure" open={flagsOpen} onToggle={event=>setFlagsOpen(event.currentTarget.open)}><summary>Flagged questions</summary>{flagsOpen&&<FlaggedQuestions key={userId} actorId={userId} client={db} students={students} courses={courses} attempts={attemptRecords} onOpen={openFlaggedQuestion}/>}</details>}<section><div className="report-dashboard-link"><div><h2>Reported problems</h2><p>Review new student reports and access their full history.</p></div><Button variant="outline" onClick={()=>setPage("Reported Problems")}>Open reports</Button></div></section><section><div className="report-dashboard-link"><div><h2>Student tasks</h2><p>The next subchapter is automatic. Add extra practice from each student’s enrolled courses.</p></div><Button variant="outline" onClick={()=>setPage("Students")}>Manage student tasks</Button></div></section><section><div className="section-head"><h2>Courses</h2><NewCourseButton onCreate={addCourse}/></div><div className="cards">{courses.map(c=><CourseCard key={c.id} c={c} open={()=>openCourse(c.id)}/>)}</div></section></>}
  {page==="Courses"&&isTutor&&(catalogueStatus||<>{year10Rollout.identificationIssue&&<p className="muted">{year10Rollout.identificationIssue}</p>}<Heading eyebrow="COURSE LIBRARY" title="Courses" description="Create and organise your teaching content."/><NewCourseButton onCreate={addCourse}/><div className="cards spaced">{visible.map(c=><CourseCard key={c.id} c={c} open={()=>openCourse(c.id)}/>)}</div></>)}
+ {(page==="Course"||page==="Lesson")&&(!course||page==="Lesson"&&index<0)&&
+  (catalogueStatus||<section><h1>{page==="Lesson"?"Lesson unavailable":"Course unavailable"}</h1>
+   <p>This link may be out of date or the course may no longer be available to you.</p>
+   <Button onClick={()=>setPage(isTutor?"Courses":"Dashboard")}>{isTutor?"Back to courses":"Back to dashboard"}</Button>
+  </section>)}
  {page==="Course"&&course&&<><button className="back" onClick={()=>setPage(isTutor?"Courses":"Dashboard")}><ArrowLeft size={16}/> {isTutor?"Courses":"Dashboard"}</button>{year9CourseDarkPilot?<h1 className="midnight-course-title">Courses</h1>:<div className="course-head"><Heading eyebrow="COURSE" title={course.title} description={course.description}/><div className="course-progress"><Progress value={pct(course)}/><span>{pct(course)}% complete</span></div>{isTutor&&<div className="buttons"><Button variant="outline" onClick={()=>editCourse(course)}>Edit course</Button><Button onClick={()=>addModule(course)}><Plus size={16}/> Add module</Button></div>}</div>}{layoutCourse&&activeSection?.error&&<p role="alert">Lesson layout status could not be loaded. <Button variant="outline" onClick={()=>setSectionRevision(value=>value+1)}>Try again</Button></p>}{isTutor&&activeSection&&!activeSection.error&&year9Rollout.courseId===course.id&&<Chapter1RolloutStatus label="Year 9" reports={year9Rollout.reports} onOpen={id=>{const target=lessons(course).find(l=>l.id===id);if(target)void openLesson(course,target)}}/>}{isTutor&&activeSection&&!activeSection.error&&year10Rollout.courseId===course.id&&<Chapter1RolloutStatus label="Year 10" reports={year10Rollout.reports} onOpen={id=>{const target=lessons(course).find(l=>l.id===id);if(target)void openLesson(course,target)}}/>}<section><h2>{year9CourseDarkPilot?"Learning path":"Modules"}</h2><div className={isTutor?"modules":"modules student-module-grid"}>{course.modules.map((m,i)=><div className="module" key={m.id}><div className="module-header"><button className="module-top" onClick={()=>setExpanded(expanded===m.id?null:m.id)} aria-expanded={expanded===m.id} aria-controls={expanded===m.id?`module-topics-${m.id}`:undefined}><span className="module-no">{String(i+1).padStart(2,"0")}</span><span><strong>{m.title}</strong><small>{m.lessons.length} lessons · {m.lessons.filter(l=>completed.includes(l.id)).length} complete</small></span>{expanded===m.id?<ChevronDown size={18}/>:<ChevronRight size={18}/>}</button>{isTutor&&<button className="module-edit" onClick={()=>editModule(m)}>Edit</button>}</div>{expanded===m.id&&<div className="module-lessons" id={`module-topics-${m.id}`}>
  {!isTutor&&<h3>{m.title} topics</h3>}{m.lessons.map((l,j)=><button key={l.id} className="lesson-row" onClick={()=>openLesson(course,l)}><span className={`status ${completed.includes(l.id)?"done":""}`}>{completed.includes(l.id)?<Check size={15}/>:String(j+1).padStart(2,"0")}</span><span>{l.title}{assignedHomework.some(item=>item.row.lesson_id===l.id&&!item.completed)&&<span className="homework-topic-label">Homework</span>}</span><small>{isTutor?(l.video_url?"Video added":"Add video"):completed.includes(l.id)?"Completed":last===l.id?"In progress":"Lesson"}</small><ChevronRight size={16}/></button>)}{isTutor&&<button className="add-row" onClick={()=>addLesson(m)}><Plus size={16}/> Add lesson</button>}</div>}</div>)}</div>{!course.modules.length&&<div className="empty">Add a module to begin this course.</div>}</section></>}
- {page==="Lesson"&&course&&lesson&&((!practiceQuestionsReady||!lessonLayoutReady)?<><button className="back" onClick={homeworkId?backToHomework:()=>openCourse(course.id)}><ArrowLeft size={16}/> Back</button><h1>{lesson.title}</h1>{questionLoadStatus}</>:<>{year9LessonDarkPilot&&<div className="lesson-study-banner" aria-hidden="true"/>}{homework?<div className="homework-view-links"><button className="back" onClick={backToHomework}><ArrowLeft size={16}/> Back to assigned tasks</button><button className="text-button" onClick={()=>{openCourse(course.id);courseOutlineAutoOpened.current.add(course.id);setExpanded(module?.id??null);window.scrollTo(0,0)}}>View full chapter</button></div>:<button className="back" onClick={()=>openCourse(course.id)}><ArrowLeft size={16}/> {course.title}</button>}<div className="lesson-layout"><article><div className="lesson-heading"><Heading eyebrow={homework?"Assigned homework":`${module?.title.toUpperCase()} · LESSON ${index+1} OF ${ordered.length}`} title={lesson.title} description={lesson.objective}/>{homework&&<section className="homework-notice" aria-label="Assigned homework details">
+ {page==="Lesson"&&course&&lesson&&index>=0&&((!practiceQuestionsReady||!lessonLayoutReady)?<><button className="back" onClick={homeworkId?backToHomework:()=>openCourse(course.id)}><ArrowLeft size={16}/> Back</button><h1>{lesson.title}</h1>{questionLoadStatus}</>:<>{year9LessonDarkPilot&&<div className="lesson-study-banner" aria-hidden="true"/>}{homework?<div className="homework-view-links"><button className="back" onClick={backToHomework}><ArrowLeft size={16}/> Back to assigned tasks</button><button className="text-button" onClick={()=>{openCourse(course.id);courseOutlineAutoOpened.current.add(course.id);setExpanded(module?.id??null);window.scrollTo(0,0)}}>View full chapter</button></div>:<button className="back" onClick={()=>openCourse(course.id)}><ArrowLeft size={16}/> {course.title}</button>}<div className="lesson-layout"><article><div className="lesson-heading"><Heading eyebrow={homework?"Assigned homework":`${module?.title.toUpperCase()} · LESSON ${index+1} OF ${ordered.length}`} title={lesson.title} description={lesson.objective}/>{homework&&<section className="homework-notice" aria-label="Assigned homework details">
  <h3>Assigned homework</h3>
  <p>{assignmentDeadline(homework.row,currentProfile?.review_timezone)} · {homework.requiredCount===1?"Question 1 required":`Questions 1–${homework.requiredCount} required`}</p>
  <p role="status">{homework.answeredCount} of {homework.requiredCount} answered{homework.completed?" · Homework complete":""}</p>

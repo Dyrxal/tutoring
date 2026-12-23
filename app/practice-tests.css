@@ -235,3 +235,6 @@
 @container (min-width:600px) and (max-width:790px){
   .test-compact-row{padding-inline:9px;gap:6px}
 }
+
+.test-assignment-controls > summary { cursor: pointer; font-weight: 650; }
+.test-assignment-controls[open] > summary { margin-bottom: 12px; }
