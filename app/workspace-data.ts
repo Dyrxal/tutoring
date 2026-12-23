@@ -70,10 +70,9 @@ export function activeTutorTasks(client:SupabaseClient){
   .order("assigned_at").order("sort_order").order("id").range(from,to));
 }
 
-export async function myStudents(client:SupabaseClient,tutorId:string){
- const rows=await listRows<{student_id:string}>((from,to)=>client.from("tutor_students").select("student_id")
-  .eq("tutor_id",tutorId).order("student_id").range(from,to));
- return new Set(rows.map(row=>row.student_id));
+export function tutorStudentRoster(client:SupabaseClient){
+ return listRows<{student_id:string;tutor_id:string}>((from,to)=>client.from("tutor_students").select("student_id,tutor_id")
+  .order("student_id").order("tutor_id").range(from,to));
 }
 
 export async function setMyStudent(client:SupabaseClient,tutorId:string,studentId:string,add:boolean){

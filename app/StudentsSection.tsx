@@ -5,13 +5,13 @@ import {Button} from "@/components/ui/button";
 import {StudentAvatar} from "./StudentAvatar";
 import {TutorHomeworkWorkspace} from "./NextTasks";
 import {answeredLessonQuestions,assignmentDeadline,automaticNextTask,extraTaskItems,type ExtraTask} from "./next-tasks";
-import {activeTutorTasks,focusedAttempts,groupRows,lessonProgress,questionIndex,myStudents,setMyStudent,type QuestionIndexRow} from "./workspace-data";
+import {activeTutorTasks,focusedAttempts,groupRows,lessonProgress,questionIndex,tutorStudentRoster,setMyStudent,type QuestionIndexRow} from "./workspace-data";
 import type {TaskCourse,TaskAttempt} from "./next-tasks";
 
 type Student={id:string;role:string;full_name?:string|null;email:string;avatar_key?:string|null;review_timezone?:string|null};
 type Enrolment={student_id:string;course_id:string};
 type LessonProgress={student_id:string;lesson_id:string;completed_at?:string|null;last_accessed_at?:string|null};
-type Props={students:Student[];courses:TaskCourse[];enrolments:Enrolment[];db:SupabaseClient|null;userId:string;enrol:(student:string,course:string)=>void};
+type Props={students:Student[];tutors:Student[];courses:TaskCourse[];enrolments:Enrolment[];db:SupabaseClient|null;userId:string;enrol:(student:string,course:string)=>void};
 type Details={index:QuestionIndexRow[];attempts:TaskAttempt[];progress:LessonProgress[]};
 type RosterDetails=Details&{tasks:ExtraTask[]};
 const homeworkFilters=["Due next class","Overdue","Needs follow-up"] as const;
@@ -31,14 +31,14 @@ function enrolledCourses(courses:TaskCourse[],enrolments:Enrolment[],studentId:s
  return courses.filter(course=>ids.has(course.id));
 }
 
-export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Props){
+export function StudentsSection({students,tutors,courses,enrolments,db,userId,enrol}:Props){
  const [studentId,setStudentId]=useState<string|null>(null);
  const [tab,setTab]=useState<"Homework"|"Courses">("Homework");
  const [enrolOpen,setEnrolOpen]=useState(false);
  const [courseId,setCourseId]=useState("");
- const [onlyMine,setOnlyMine]=useState(false);
+ const [onlyMine,setOnlyMine]=useState(true);
  const [filter,setFilter]=useState<HomeworkFilter|null>(null);
- const [myStudentIds,setMyStudentIds]=useState<Set<string>>(()=>new Set());
+ const [tutorLinks,setTutorLinks]=useState<Awaited<ReturnType<typeof tutorStudentRoster>>>([]);
  const [listStatus,setListStatus]=useState<ListStatus>(db?"loading":"ready");
  const [listRevision,setListRevision]=useState(0);
  const [listChanges,setListChanges]=useState<Record<string,{saving?:boolean;error?:string}>>({});
@@ -46,6 +46,14 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
  const [revision,setRevision]=useState(0);
  const [roster,setRoster]=useState<{revision:number;data?:RosterDetails;error?:string}>();
  const [details,setDetails]=useState<{studentId:string;scope:string;data?:Details;error?:string}>();
+ const myStudentIds=useMemo(()=>new Set(tutorLinks.filter(link=>link.tutor_id===userId).map(link=>link.student_id)),[tutorLinks,userId]);
+ const linksByStudent=useMemo(()=>groupRows(tutorLinks,link=>link.student_id),[tutorLinks]);
+ const tutorNames=useMemo(()=>new Map(tutors.map(tutor=>[tutor.id,tutor.full_name?.trim()||tutor.email])),[tutors]);
+ function studentTutors(id:string){
+  if(listStatus!=="ready")return null;
+  const names=(linksByStudent.get(id)??[]).map(link=>tutorNames.get(link.tutor_id)).filter(Boolean).sort();
+  return names.length?`Tutors: ${names.join(", ")}`:"No tutors assigned";
+ }
  const student=students.find(row=>row.id===studentId);
  const studentCourses=useMemo(()=>studentId?enrolledCourses(courses,enrolments,studentId):[],[courses,enrolments,studentId]);
  const studentLessonIds=studentCourses.flatMap(lessons).map(lesson=>lesson.id);
@@ -56,8 +64,8 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
  useEffect(()=>{
   if(!db)return;
   let active=true;
-  void myStudents(db,userId).then(ids=>{
-   if(active){setMyStudentIds(ids);setListStatus("ready")}
+  void tutorStudentRoster(db).then(links=>{
+   if(active){setTutorLinks(links);setListStatus("ready")}
   }).catch(()=>{if(active)setListStatus("error")});
   return()=>{active=false};
  },[db,userId,listRevision]);
@@ -68,12 +76,8 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
   setListChanges(current=>({...current,[id]:{saving:true}}));
   try{
    if(db)await setMyStudent(db,userId,id,add);
-   setMyStudentIds(current=>{
-    const updated=new Set(current);
-    if(add)updated.add(id);
-    else updated.delete(id);
-    return updated;
-   });
+   setTutorLinks(current=>add?[...current,{student_id:id,tutor_id:userId}]:
+    current.filter(link=>link.student_id!==id||link.tutor_id!==userId));
    setListChanges(current=>({...current,[id]:{}}));
   }catch{
    setListChanges(current=>({...current,[id]:{error:"Could not save. Try again."}}));
@@ -140,11 +144,11 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
    </div>
    {filter==="Needs follow-up"&&<p className="muted">Shows students with overdue or unstarted homework.</p>}
    {onlyMine&&listStatus==="loading"&&<p role="status">Loading My students…</p>}
-   {listStatus==="error"&&<p role="alert">My students could not be loaded. <Button variant="outline" onClick={()=>{setListStatus("loading");setListRevision(value=>value+1)}}>Try again</Button></p>}
+   {listStatus==="error"&&<p role="alert">Tutor assignments could not be loaded. <Button variant="outline" onClick={()=>{setListStatus("loading");setListRevision(value=>value+1)}}>Try again</Button></p>}
    {db&&!activeRoster&&<p role="status">Loading homework summaries…</p>}
    {activeRoster?.error&&<p role="alert">Homework summaries could not be loaded. <Button variant="outline" onClick={()=>setRevision(value=>value+1)}>Try again</Button></p>}
    {onlyMine&&listStatus==="ready"&&!shownStudents.length
-    ?<p>Add students from <strong>All students</strong> to see them here.</p>
+    ?<p>No students on your list yet. <Button type="button" variant="outline" onClick={()=>setOnlyMine(false)}>Browse all students</Button></p>
     :filter&&(!db||data)&&shownStudents.length>0&&!rows.length&&<p>No students match this filter.</p>}
    <div className="tutor-student-grid">
     {rows.map(({row,enrolled,groups})=>{
@@ -156,6 +160,7 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
       }}>
        <span className="student-name"><StudentAvatar avatarKey={row.avatar_key} name={name}/><strong>{name}</strong></span>
        <span className="tutor-student-courses">{enrolled.map(course=>course.title).join(" · ")||"No courses enrolled"}</span>
+       <small className="tutor-student-courses">{studentTutors(row.id)}</small>
        {data&&(groups.size?<span className="roster-assignment-summary">
         {[...groups].map(([key,items])=>{
          const first=items[0];
@@ -193,7 +198,7 @@ export function StudentsSection({students,courses,enrolments,db,userId,enrol}:Pr
   <button type="button" className="back" onClick={()=>{setStudentId(null);setRevision(value=>value+1)}}>← Students</button>
   <header className="student-name">
    <StudentAvatar avatarKey={student.avatar_key} name={name}/>
-   <div><h2>{name}</h2><small>{student.email}</small></div>
+   <div><h2>{name}</h2><small>{student.email}</small><small>{studentTutors(student.id)}</small></div>
   </header>
   <nav className="tutor-student-tabs" aria-label="Student sections">
    {(["Homework","Courses"] as const).map(section=><Button type="button" key={section}
