@@ -8,6 +8,8 @@ export default function AssignPracticeTest({client, testId, names}: {client: Sup
   const [studentId, setStudentId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [rosterError, setRosterError] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
     void Promise.all([
@@ -16,14 +18,14 @@ export default function AssignPracticeTest({client, testId, names}: {client: Sup
     ]).then(([roster, assignments]) => {
       if (!active) return;
       if (roster.error || assignments.error) {
-        setMessage("Could not load students for this test.");
+        setRosterError(true);
         return;
       }
       setStudents(roster.data);
       setAssigned(assignments.data.map(row => row.student_id));
-    });
+    }).catch(() => { if (active) setRosterError(true); });
     return () => { active = false; };
-  }, [client, testId]);
+  }, [client, testId, retry]);
 
   const available = students?.filter(student => !assigned.includes(student.id));
   async function unassign(id: string, name: string) {
@@ -43,7 +45,7 @@ export default function AssignPracticeTest({client, testId, names}: {client: Sup
     }
   }
 
-  return <form className="test-panel test-pad test-assign" onSubmit={async event => {
+  return <form className="test-assign" onSubmit={async event => {
     event.preventDefault();
     if (!studentId || busy) return;
     setBusy(true);
@@ -60,8 +62,10 @@ export default function AssignPracticeTest({client, testId, names}: {client: Sup
       setBusy(false);
     }
   }}>
-    <h2>Assign this test</h2>
-    {available?.length ? <div className="test-actions">
+    {rosterError ? <div role="alert">
+      <p>Could not load students for this test.</p>
+      <Button type="button" variant="outline" onClick={() => { setRosterError(false); setRetry(n => n + 1); }}>Try again</Button>
+    </div> : available?.length ? <div className="test-actions">
       <label>Student
         <select value={studentId} onChange={event => setStudentId(event.target.value)} required disabled={busy}>
           <option value="">Choose an enrolled student</option>

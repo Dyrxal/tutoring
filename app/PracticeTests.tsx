@@ -141,6 +141,10 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
         <p>{tutor && student && <>{student} · </>}{paper.questions.length} parts · {totalMarks(paper)} marks
           {statedTime && ` · ${statedTime}`}</p>
       </div>
+      {previewOnly && <details className="test-panel test-pad test-assignment-controls">
+        <summary>Manage assignments</summary>
+        <AssignPracticeTest key={paper.id} client={client} testId={paper.id} names={names}/>
+      </details>}
       {studentResult ? <TestResult client={client} paper={paper} id={studentResult.id} initial={saved}
         studentName={studentName} onRetry={allowRetake ? () => open({paper}) : undefined}/> : <>
         {!tutor && <section className="test-panel test-pad test-instructions">
@@ -173,7 +177,6 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
           {tutor && attempt && <MarkSheet client={client} paper={paper} attempt={attempt} onDone={() => open("library")}/>}
           {!tutor && <AnswerSheet client={client} paper={paper} studentId={userId} history={catalogue?.history ?? []} onSaved={result => open({paper, saved: result})}/>}
         </div>
-        {previewOnly && <AssignPracticeTest key={paper.id} client={client} testId={paper.id} names={names}/>}
         {previewOnly && <Suspense fallback={<p role="status">Loading marking options…</p>}>
           <HandwrittenResult client={client} paper={paper} onSaved={() => open("library")}/>
         </Suspense>}
