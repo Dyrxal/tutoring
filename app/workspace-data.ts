@@ -96,3 +96,16 @@ export function questionsById(client:SupabaseClient,ids:string[]){
  return idsInBatches(ids,questionIds=>listRows<{id:string;prompt:string;options:unknown}>((from,to)=>
   client.from("questions").select("id,prompt,options").in("id",questionIds!).order("id").range(from,to)));
 }
+
+export async function tutorOverview(client:SupabaseClient){
+ const options={count:"exact",head:true} as const;
+ const counts=await Promise.all([
+  client.from("courses").select("id",options),
+  client.from("profiles").select("id,enrolments!inner()",options),
+  client.from("lessons").select("id",options),
+ ]);
+ const error=counts.find(row=>row.error)?.error;
+ if(error||counts.some(row=>row.count===null))throw new Error(error?.message||"The totals could not be loaded.");
+ const [courses,students,lessons]=counts.map(row=>row.count??0);
+ return {courses,students,lessons};
+}

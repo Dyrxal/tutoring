@@ -1,4 +1,4 @@
-const tileCounts = {cards: 4, metrics: 3, rows: 3, question: 1, paper: 1, compact: 1};
+const tileCounts = {cards: 4, metrics: 3, rows: 3, question: 1, paper: 1, compact: 1, calendar: 1};
 type Layout = keyof typeof tileCounts;
 
 export default function SkeletonScreen({label, layout = "rows", heading = false}: {

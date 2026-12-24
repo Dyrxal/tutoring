@@ -44,9 +44,12 @@ export function requirementLabel(scope?:QuestionScope){
 }
 export function taskDeadline(date:string|null|undefined,timezone="Australia/Sydney",now=new Date()){
  if(!date)return "No deadline";
+ const inZone=(zone:string)=>{
+  const parts=new Intl.DateTimeFormat("en-AU",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+  return ["year","month","day"].map(type=>parts.find(part=>part.type===type)!.value).join("-");
+ };
  let today:string;
- try{today=new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(now)}
- catch{today=new Intl.DateTimeFormat("en-CA",{timeZone:"Australia/Sydney",year:"numeric",month:"2-digit",day:"2-digit"}).format(now)}
+ try{today=inZone(timezone)}catch{today=inZone("Australia/Sydney")}
  const formatted=new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(date+"T12:00:00Z"));
  return date<today?"Overdue · "+formatted:date===today?"Due today · "+formatted:"Due "+formatted;
 }
