@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonScreen from "./SkeletonScreen";
 import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {ArrowLeft, ArrowRight, ChevronDown, Plus} from "lucide-react";
@@ -171,7 +172,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
         </div>}
         <div className={previewOnly ? "test-preview" : "test-desk"} data-sheet={showSheet}>
           {(!inline || hasOpenedPaper) && (paper.drive_url ? <DrivePaper url={paper.drive_url} title={paper.title}/> :
-            paper.pdf_path ? <Suspense fallback={<p role="status">Loading paper…</p>}>
+            paper.pdf_path ? <Suspense fallback={<SkeletonScreen label="Loading paper…" layout="paper"/>}>
               <PdfViewer key={paper.id} client={client} path={paper.pdf_path} title={paper.title} paper/>
             </Suspense> : <p role="alert">Paper unavailable. Please contact your tutor.</p>)}
           {tutor && attempt && <MarkSheet client={client} paper={paper} attempt={attempt} onDone={() => open("library")}/>}
@@ -219,7 +220,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
     {failed ? <div role="alert">Unable to load practice tests. <Button variant="outline" onClick={() => {
       setFailed(false); setVersion(v => v + 1);
     }}>Try again</Button></div> :
-    !papers ? <p role="status">Loading tests…</p> :
+    !papers ? <SkeletonScreen label="Loading tests…" layout="cards"/> :
     !papers.length ? <p className="test-panel test-pad">{tutor && !courses.length ? "Create a course to add a test." : kind ? "No assessments match this filter." : tutor ? "No practice tests published here yet." : "No assigned tests or past submissions for this course."}</p> :
     <div className="test-chapter-grid">{chapters.map(([chapter, items]) => <details className="test-panel test-chapter"
       key={selectedCourse + ":" + chapter + ":" + kind} open={chapter === defaultChapter}>

@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonScreen from "./SkeletonScreen";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {useEffect,useState,type ReactNode} from "react";
 import {ArrowRight,CalendarDays,Crown,Megaphone,Target} from "lucide-react";
@@ -136,7 +137,7 @@ function StudentLeaderboard({client,studentId,tutorView,avatar,onPractice,onHome
    <section className="leaderboard-goal" aria-labelledby="leaderboard-goal-heading">
     <header><Target size={20} aria-hidden="true"/><h2 id="leaderboard-goal-heading">Your weekly goal</h2></header>
     {unavailable?<div className="leaderboard-status"><p role="alert">Points couldn’t be loaded.</p><Button variant="outline" size="sm" onClick={events.reload}>Try again</Button></div>:
-     pending?<p className="leaderboard-status" role="status">Loading your points…</p>:<>
+     pending?<SkeletonScreen label="Loading your points…"/>:<>
       <div className="leaderboard-total" aria-live="polite"><strong>{scoreFormat.format(total)}</strong><span> / {weeklyPointGoal} points</span></div>
       <Progress value={Math.min(100,total/weeklyPointGoal*100)} aria-label="Weekly points goal" aria-valuetext={`${total} of ${weeklyPointGoal} points`} className="leaderboard-progress"/>
       <p className="leaderboard-next">{total>=weeklyPointGoal?"Weekly goal reached!":total===0?"Try a question to earn your first points.":`${weeklyPointGoal-total} more points to reach your goal.`}</p>

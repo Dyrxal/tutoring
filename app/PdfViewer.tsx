@@ -1,4 +1,5 @@
 "use client";
+import SkeletonScreen from "./SkeletonScreen";
 import {useEffect, useRef, useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {PDFDocumentProxy, RenderTask} from "pdfjs-dist";
@@ -98,7 +99,7 @@ export default function PdfViewer({client, path, title, paper = false, onClose}:
   }, [doc, page, zoom]);
 
   const body = <div className="viewer-body">
-    {!doc && !error && <p role="status">Opening document…</p>}
+    {!doc && !error && <SkeletonScreen label="Opening document…" layout="paper"/>}
     {error && <p role="alert">{error} <Button variant="outline" onClick={() => {
       setError(""); setUrl(""); setDoc(undefined); setRetry(n => n + 1);
     }}>Try again</Button></p>}
