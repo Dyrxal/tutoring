@@ -22,6 +22,8 @@ const HandwrittenResult = lazy(() => import("./HandwrittenResult"));
 const TutorSolution = lazy(() => import("./HandwrittenResult").then(module => ({default: module.TutorSolution})));
 
 type Props = {
+  attention?: AttemptSummary;
+  onAttentionOpened?: () => void;
   client: SupabaseClient | null;
   userId: string;
   tutor: boolean;
@@ -35,7 +37,7 @@ const chapterOf = (paper: PaperSummary) => Number(paper.title.match(/\bChapter (
 const kindOf = (paper: PaperSummary) => /\bChapter Test\b/i.test(paper.title) ? "tests" : /\b(?:Knowledge )?Checkpoint\b/i.test(paper.title) ? "checkpoints" : "";
 const checkpointOf = (paper: PaperSummary) => Number(paper.title.match(/\bCheckpoint (\d+)\b/i)?.[1] ?? 0);
 
-export default function PracticeTests({client, userId, tutor, email, courses, students}: Props) {
+export default function PracticeTests({client, userId, tutor, email, courses, students, attention, onAttentionOpened}: Props) {
   const [view, setView] = useState<View>("library");
   const [courseId, setCourseId] = useState("");
   const [kind, setKind] = useState("");
@@ -107,6 +109,11 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
       }
     }
   }
+
+  useEffect(() => {
+    if (!client || !tutor || !attention) return;
+    void openPaper(attention.test_id, attention).finally(() => onAttentionOpened?.());
+  }, [client, tutor, attention]);
 
   const names = new Map(students.map(s => [s.id, s.full_name || "Student"]));
   const studentName = names.get(userId);

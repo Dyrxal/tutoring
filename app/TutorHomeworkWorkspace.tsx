@@ -19,7 +19,7 @@ function groupHomework(items:ReturnType<typeof extraTaskItems>){
 
 type TutorTasksProps=HomeworkPaneProps&{tutorId:string};
 
-export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,completed,attempts=[],timezone="Australia/Sydney"}:TutorTasksProps){
+export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,completed,attempts=[],timezone="Australia/Sydney",targetTaskId,onTargetOpened}:TutorTasksProps&{targetTaskId?:string;onTargetOpened?:()=>void}){
  const tasks=useExtraTasks(client,studentId,tutorId);
  const {rows,setRows,error,setError,loading,alive,revision,reload}=tasks,[courseId,setCourseId]=useState(""),[chapterId,setChapterId]=useState(""),[selectedIds,setSelected]=useState<string[]>([]),[questionScopes,setQuestionScopes]=useState<Record<string,QuestionScope>>({}),[dueDate,setDueDate]=useState(""),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),pending=useRef<TaskSelection[]|null>(null),lock=useRef(false);
  const answered=useMemo(()=>answeredLessonQuestions(studentId,attempts),[studentId,attempts]);
@@ -134,7 +134,13 @@ export function TutorHomeworkWorkspace({client,studentId,tutorId,courses,complet
      const done=group.filter(item=>item.row.removed_at?item.row.manually_cleared:item.completed).length;
      return <details className="homework-batch" key={key}>
       <summary><strong>{title}{chapter&&` · ${chapter}`}</strong><small>{due} · {done} of {group.length} tasks complete</small></summary>
-      <ul>{group.map(({row,task,completed,answeredCount,requiredCount})=><li key={row.id}>
+      <ul>{group.map(({row,task,completed,answeredCount,requiredCount})=><li key={row.id} tabIndex={-1} ref={node=>{
+       if(node&&row.id===targetTaskId){
+        node.closest("details")!.open=true;
+        node.focus();
+        onTargetOpened?.();
+       }
+      }}>
        <div><TaskTitle task={task}/><small>{answeredCount} of {requiredCount} assigned questions answered · {row.manually_cleared?"Manually cleared":row.removed_at?"Unfinished · Hidden":completed?"Completed by student":answeredCount?"In progress":"Not started"}</small></div>
        <div className="homework-task-actions">
         {assignmentEdits(row,task,completed)}

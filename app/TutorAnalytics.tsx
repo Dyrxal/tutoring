@@ -1,5 +1,5 @@
 "use client";
-import {useMemo,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Search,ArrowLeft,Clock3,ChevronDown,AlertCircle,Target,Users,Activity,BookOpen} from "lucide-react";
 import {Progress} from "@/components/ui/progress";
 import MathText from "./MathText";
@@ -9,7 +9,34 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import TutorMistakeReview from "./TutorMistakeReview";
 import PracticeActivity from "./PracticeActivity";
 import type {ReviewAttempt} from "./mistake-review";
-import {groupRows} from "./workspace-data";
+import {groupRows,idsInBatches,listRows} from "./workspace-data";
+import {fetchAllQuestions} from "./load-questions";
+import SkeletonScreen from "./SkeletonScreen";
+
+function AnalyticsDetails({client,studentId,lessonIds,children}:{
+ client:SupabaseClient;studentId:string;lessonIds:string[];
+ children:(questions:AnalyticsQuestion[],attempts:ReviewAttempt[])=>ReactNode;
+}){
+ const scope=JSON.stringify(lessonIds);
+ const [result,setResult]=useState<{questions:AnalyticsQuestion[];attempts:ReviewAttempt[]}>();
+ const [error,setError]=useState(false),[revision,retry]=useState(0);
+ useEffect(()=>{
+  let active=true;
+  const ids=JSON.parse(scope) as string[];
+  void Promise.all([
+   idsInBatches(ids,async batch=>{
+    const result=await fetchAllQuestions(client,batch);
+    if(result.error)throw Error(result.error.message);
+    return result.data??[];
+   }),
+   idsInBatches(ids,batch=>listRows<ReviewAttempt>((a,b)=>client.from("practice_attempts").select("*,questions!inner()")
+    .eq("student_id",studentId).in("questions.lesson_id",batch!).order("attempted_at").order("id").range(a,b)))
+  ]).then(([questions,attempts])=>{if(active)setResult({questions,attempts})},()=>{if(active)setError(true)});
+  return()=>{active=false};
+ },[client,studentId,scope,revision]);
+ if(error)return <p role="alert">Details could not be loaded. <button type="button" className="text-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></p>;
+ return result?children(result.questions,result.attempts):<SkeletonScreen label="Loading question details…" layout="compact"/>;
+}
 import {buildTutorAnalytics,summarizeTutorAnalytics,type TutorAnalyticsData,type AnalyticsLessonRow,type AnalyticsQuestion} from "./tutor-analytics";
 
 const CORE_COUNT=8,OPTIONAL_COUNT=13;
@@ -30,6 +57,7 @@ type Props=TutorAnalyticsData&{
 
 export default function TutorAnalytics({students,courses,enrolments,progressRecords,attempts,client=null,tutorId="",onOpenQuestion}:Props){
  const [query,setQuery]=useState(""),[yearFilter,setYearFilter]=useState("all"),[courseFilter,setCourseFilter]=useState("all"),[chapterFilter,setChapterFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all"),[selectedId,setSelectedId]=useState<string|null>(null);
+ const [reviewExpanded,setReviewExpanded]=useState(false);
  const studentRows=useMemo(()=>buildTutorAnalytics({students,courses,enrolments,progressRecords,attempts}),[students,courses,enrolments,progressRecords,attempts]);
  const assignedCourseIds=useMemo(()=>new Set(studentRows.flatMap(row=>row.assignedCourses.map(course=>course.id))),[studentRows]);
  const yearOptions=useMemo(()=>[...new Set(studentRows.flatMap(row=>row.student.year_level?[row.student.year_level]:[]))],[studentRows]);
@@ -59,11 +87,11 @@ export default function TutorAnalytics({students,courses,enrolments,progressReco
   const lessonsByChapter=groupRows(row.lessonRows,entry=>entry.chapter.id);
   const lessonsByCourse=groupRows(row.lessonRows,entry=>entry.course.id);
   return <>
-   <button className="back" onClick={()=>setSelectedId(null)}><ArrowLeft size={16}/> All students</button>
+   <button className="back" onClick={()=>{setSelectedId(null);setReviewExpanded(false)}}><ArrowLeft size={16}/> All students</button>
    <div className="analytics-profile-head"><StudentAvatar avatarKey={row.student.avatar_key} name={row.student.full_name||row.student.email} size="lg"/><div><span className="eyebrow">STUDENT PROFILE</span><h1>{row.student.full_name||"Name not set"}</h1><p>{row.student.email} · {row.student.year_level||"Year level not set"}</p></div><span className={`status-pill ${row.status==="Complete"?"good":row.status==="Needs attention"?"attention":"pending"}`}>{row.status}</span></div>
    <div className="analytics-profile-meta"><div><span>Year level</span><strong>{row.student.year_level||"Not set"}</strong></div><div><span>Assigned courses</span><strong>{row.assignedCourses.length||"None"}</strong></div><div><span>Assigned lessons completed</span><strong>{row.completeCount} / {row.lessonRows.length}</strong></div><div><span>Question accuracy</span><strong>{row.accuracy===null?"No attempts":`${Math.round(row.accuracy)}%`}</strong></div></div>
    <PracticeActivity key={row.student.id} studentId={row.student.id} courses={row.assignedCourses} attempts={studentAttempts} progress={studentProgress} timezone={row.student.review_timezone} title="Practice activity"/>
-   {client&&row.lessonRows.some(item=>item.lesson.questions.length>0)&&<TutorMistakeReview key={`${tutorId}:${row.student.id}`} client={client} tutorId={tutorId} studentId={row.student.id} studentTimezone={row.student.review_timezone} entries={row.lessonRows.map(item=>({courseId:item.course.id,courseTitle:item.course.title,chapterId:item.chapter.id,chapterTitle:item.chapter.title,lesson:{...item.lesson,notes:"",worked_example:"",video_url:null,questions:item.lesson.questions.map(q=>({...q,explanation:q.explanation||""}))}}))} attempts={studentAttempts} onOpenQuestion={onOpenQuestion}/>}
+   {client&&row.lessonRows.some(item=>item.lesson.questions.length>0)&&<details onToggle={event=>setReviewExpanded(event.currentTarget.open)}><summary>Spaced review</summary>{reviewExpanded&&<AnalyticsDetails client={client} studentId={row.student.id} lessonIds={row.lessonRows.map(item=>item.lesson.id)}>{(details,history)=><TutorMistakeReview key={`${tutorId}:${row.student.id}`} client={client} tutorId={tutorId} studentId={row.student.id} studentTimezone={row.student.review_timezone} entries={row.lessonRows.map(item=>({courseId:item.course.id,courseTitle:item.course.title,chapterId:item.chapter.id,chapterTitle:item.chapter.title,lesson:{...item.lesson,notes:"",worked_example:"",video_url:null,questions:item.lesson.questions.flatMap(q=>{const detail=details.find(item=>item.id===q.id);return detail?[{...detail,explanation:detail.explanation||""}]:[]})}}))} attempts={history} onOpenQuestion={onOpenQuestion}/>}</AnalyticsDetails>}</details>}
    {row.assignedCourses.length===0?<div className="empty">No courses are assigned to this student yet.</div>:row.assignedCourses.map(course=><section className="analytics-course" key={course.id}>
     <div className="section-head">
      <div><span className="eyebrow">ASSIGNED COURSE</span><h2>{course.title}</h2></div>
@@ -71,7 +99,7 @@ export default function TutorAnalytics({students,courses,enrolments,progressReco
     </div>
     {course.modules.map(chapter=><div className="analytics-chapter" key={chapter.id}>
      <h3>{chapter.title}</h3>
-     {(lessonsByChapter.get(chapter.id)??[]).map(lesson=><LessonAnalytics key={lesson.lesson.id} entry={lesson}/>)}
+     {(lessonsByChapter.get(chapter.id)??[]).map(lesson=><LessonAnalytics key={lesson.lesson.id} entry={lesson} client={client} studentId={row.student.id}/>)}
     </div>)}
    </section>)}
   </>;
@@ -102,23 +130,18 @@ export default function TutorAnalytics({students,courses,enrolments,progressReco
   <p className="analytics-note">Lesson accuracy includes lesson practice attempts and retries. Spaced reviews are shown separately in student profiles.</p>
  </>;
 }
-function LessonAnalytics({entry}:{entry:AnalyticsLessonRow}){
+function LessonAnalytics({entry,client,studentId}:{entry:AnalyticsLessonRow;client:SupabaseClient|null;studentId:string}){
  const [open,setOpen]=useState(false);
  const {lesson,questions,answered,progress,accuracy,lessonAttempts}=entry;
  const coreDone=questions.slice(0,CORE_COUNT).filter(question=>answered.has(question.id)).length;
  const optionalDone=questions.slice(CORE_COUNT,CORE_COUNT+OPTIONAL_COUNT).filter(question=>answered.has(question.id)).length;
- const attemptsByQuestion=useMemo(()=>open?groupRows(lessonAttempts,attempt=>attempt.question_id):null,[open,lessonAttempts]);
- return <details className="analytics-lesson" onToggle={event=>setOpen(event.currentTarget.open)}>
-  <summary>
-   <span><strong>{lesson.title}</strong><small>{progress?.completed_at?"Completed":"Not completed"} · Core {coreDone} / {CORE_COUNT} · Optional {optionalDone} / {OPTIONAL_COUNT}</small></span>
-   <span className="analytics-lesson-metrics"><b>{accuracy===null?"—":`${Math.round(accuracy)}%`}</b><small>{lessonAttempts.length} attempts</small></span>
-   <ChevronDown size={17}/>
-  </summary>
-  {attemptsByQuestion&&<div className="analytics-lesson-body">
+ const renderDetails=(detailQuestions:AnalyticsQuestion[],detailAttempts:ReviewAttempt[])=>{
+ const attemptsByQuestion=groupRows(detailAttempts.filter(attempt=>!attempt.attempt_context||attempt.attempt_context==="lesson"),attempt=>attempt.question_id);
+ return <div className="analytics-lesson-body">
    <div className="analytics-line"><span>Lesson status</span><strong>{progress?.completed_at?`Completed ${dateLabel(progress.completed_at)}`:"Not completed"}</strong></div>
    <div className="analytics-line"><span>Last activity</span><strong>{dateLabel(entry.lastActivity)}</strong></div>
    <div className="analytics-line"><span>Questions answered</span><strong>{entry.completedQuestions} / {questions.length}</strong></div>
-   {questions.map((question,index)=>{
+   {detailQuestions.map((question,index)=>{
     const attempts=attemptsByQuestion.get(question.id)??[];
     let latest:ReviewAttempt|undefined;
     for(const attempt of attempts){
@@ -135,7 +158,15 @@ function LessonAnalytics({entry}:{entry:AnalyticsLessonRow}){
      </div>
     </div>;
    })}
-  </div>}
+  </div>;
+ };
+ return <details className="analytics-lesson" onToggle={event=>setOpen(event.currentTarget.open)}>
+  <summary>
+   <span><strong>{lesson.title}</strong><small>{progress?.completed_at?"Completed":"Not completed"} · Core {coreDone} / {CORE_COUNT} · Optional {optionalDone} / {OPTIONAL_COUNT}</small></span>
+   <span className="analytics-lesson-metrics"><b>{accuracy===null?"—":`${Math.round(accuracy)}%`}</b><small>{lessonAttempts.length} attempts</small></span>
+   <ChevronDown size={17}/>
+  </summary>
+  {open&&(client?<AnalyticsDetails client={client} studentId={studentId} lessonIds={[lesson.id]}>{renderDetails}</AnalyticsDetails>:renderDetails(questions,lessonAttempts))}
  </details>;
 }
 

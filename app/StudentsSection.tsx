@@ -12,7 +12,7 @@ import type {TaskCourse,TaskAttempt} from "./next-tasks";
 type Student={id:string;role:string;full_name?:string|null;email:string;avatar_key?:string|null;review_timezone?:string|null};
 type Enrolment={student_id:string;course_id:string};
 type LessonProgress={student_id:string;lesson_id:string;completed_at?:string|null;last_accessed_at?:string|null};
-type Props={students:Student[];tutors:Student[];courses:TaskCourse[];enrolments:Enrolment[];db:SupabaseClient|null;userId:string;enrol:(student:string,course:string)=>void};
+type Props={attention?:{studentId:string;taskId:string};onAttentionOpened?:()=>void;students:Student[];tutors:Student[];courses:TaskCourse[];enrolments:Enrolment[];db:SupabaseClient|null;userId:string;enrol:(student:string,course:string)=>void};
 type Details={index:QuestionIndexRow[];attempts:TaskAttempt[];progress:LessonProgress[]};
 type RosterDetails=Details&{tasks:ExtraTask[]};
 const homeworkFilters=["Due next class","Overdue","Needs follow-up"] as const;
@@ -32,8 +32,8 @@ function enrolledCourses(courses:TaskCourse[],enrolments:Enrolment[],studentId:s
  return courses.filter(course=>ids.has(course.id));
 }
 
-export function StudentsSection({students,tutors,courses,enrolments,db,userId,enrol}:Props){
- const [studentId,setStudentId]=useState<string|null>(null);
+export function StudentsSection({students,tutors,courses,enrolments,db,userId,enrol,attention,onAttentionOpened}:Props){
+ const [studentId,setStudentId]=useState<string|null>(attention?.studentId??null);
  const [tab,setTab]=useState<"Homework"|"Courses">("Homework");
  const [enrolOpen,setEnrolOpen]=useState(false);
  const [courseId,setCourseId]=useState("");
@@ -215,7 +215,7 @@ export function StudentsSection({students,tutors,courses,enrolments,db,userId,en
   {tab==="Homework"?db&&!activeDetails?.data?
    <div><p role={activeDetails?.error?"alert":"status"}>{activeDetails?.error?"Homework details could not be loaded.":"Loading this student’s homework…"}</p>
     {activeDetails?.error&&<Button variant="outline" onClick={()=>setRevision(value=>value+1)}>Try again</Button>}</div>:
-   <TutorHomeworkWorkspace key={student.id} {...props}/>:<section aria-label="Courses">
+   <TutorHomeworkWorkspace key={student.id} {...props} targetTaskId={attention?.taskId} onTargetOpened={onAttentionOpened}/>:<section aria-label="Courses">
    <div className="next-task-row"><h3>Enrolled courses</h3>
     {unenrolled.length>0&&<Button variant="outline" aria-expanded={enrolOpen} onClick={()=>setEnrolOpen(!enrolOpen)}>Enrol in a course</Button>}
    </div>

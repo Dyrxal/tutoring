@@ -89,3 +89,17 @@
 @media (prefers-reduced-motion: reduce) {
   .skeleton-screen-shapes { animation: none; }
 }
+
+.skeleton-screen[data-layout="calendar"] .skeleton-screen-tile {
+  width:min(100%, 292px);
+  padding:0;
+  border:0;
+  background:none;
+}
+.skeleton-screen[data-layout="calendar"] .skeleton-screen-tile::after {
+  content:"";
+  width:min(100%, 288px);
+  height:154px;
+  background:repeating-linear-gradient(to right,var(--skeleton-fill) 0 29px,transparent 29px 36px);
+  mask-image:repeating-linear-gradient(to bottom,#000 0 17px,transparent 17px 22px);
+}
