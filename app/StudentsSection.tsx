@@ -1,4 +1,5 @@
 "use client";
+import SkeletonScreen from "./SkeletonScreen";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
@@ -149,9 +150,9 @@ export function StudentsSection({students,tutors,courses,enrolments,db,userId,en
     <input type="search" value={search} onChange={event=>setSearch(event.target.value)} autoComplete="off"/>
    </label>
    {filter==="Needs follow-up"&&<p className="muted">Shows students with overdue or unstarted homework.</p>}
-   {onlyMine&&listStatus==="loading"&&<p role="status">Loading My students…</p>}
+   {onlyMine&&listStatus==="loading"?<SkeletonScreen label="Loading My students…" layout="cards"/>:
+    db&&!activeRoster&&<SkeletonScreen label="Loading homework summaries…" layout="compact"/>}
    {listStatus==="error"&&<p role="alert">Tutor assignments could not be loaded. <Button variant="outline" onClick={()=>{setListStatus("loading");setListRevision(value=>value+1)}}>Try again</Button></p>}
-   {db&&!activeRoster&&<p role="status">Loading homework summaries…</p>}
    {activeRoster?.error&&<p role="alert">Homework summaries could not be loaded. <Button variant="outline" onClick={()=>setRevision(value=>value+1)}>Try again</Button></p>}
    {onlyMine&&listStatus==="ready"&&!shownStudents.length
     ?<p>No students on your list yet. <Button type="button" variant="outline" onClick={()=>setOnlyMine(false)}>Browse all students</Button></p>

@@ -1,4 +1,5 @@
 "use client";
+import SkeletonScreen from "./SkeletonScreen";
 import "./leaderboard.css";
 
 import type {SupabaseClient} from "@supabase/supabase-js";
@@ -117,7 +118,7 @@ function StudentLeaderboard({client,actorId,name,avatar,ready,progressError,onRe
    <section className="leaderboard-goal" aria-labelledby="leaderboard-goal-heading">
     <header><Target size={20} aria-hidden="true"/><h2 id="leaderboard-goal-heading">Your weekly goal</h2></header>
     {unavailable?<div className="leaderboard-status"><p role="alert">Points couldn’t be loaded.</p><Button variant="outline" size="sm" onClick={()=>{if(progressError)onRetryProgress();if(error)void reload();if(events.error)events.reload()}}>Try again</Button></div>:
-     pending?<p className="leaderboard-status" role="status">Loading your points…</p>:<>
+     pending?<SkeletonScreen label="Loading your points…"/>:<>
       <div className="leaderboard-total" aria-live="polite"><strong>{scoreFormat.format(points.total)}</strong><span> / {weeklyPointGoal} points</span></div>
       <Progress value={Math.min(100,points.total/weeklyPointGoal*100)} aria-label="Weekly points goal" aria-valuetext={`${points.total} of ${weeklyPointGoal} points`} className="leaderboard-progress"/>
       <p className="leaderboard-next">{points.total>=weeklyPointGoal?"Weekly goal reached!":points.total===0?"Try a question to earn your first points.":`${weeklyPointGoal-points.total} more points to reach your goal.`}</p>

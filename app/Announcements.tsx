@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonScreen from "./SkeletonScreen";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
@@ -191,7 +192,7 @@ export default function Announcements({client,canPublish,students}:{client:Supab
    {published&&<p role="status">Announcement published.</p>}
    {publishError&&<p role="alert">{publishError}</p>}
   </form>}
-  {loading&&<p role="status">Loading announcements…</p>}
+  {loading&&<SkeletonScreen label="Loading announcements…"/>}
   {loadError&&<div role="alert"><p>Announcements could not be loaded.</p><Button variant="outline" onClick={()=>setReload(current=>current+1)}>Try again</Button></div>}
   {!loading&&!loadError&&posts.length===0&&<p className="announcement-card">No announcements yet.</p>}
   {posts.map(post=>{

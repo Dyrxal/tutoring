@@ -1,4 +1,5 @@
 "use client";
+import SkeletonScreen from "./SkeletonScreen";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
@@ -24,7 +25,7 @@ export default function ReportedProblems({client,onOpen}:{client:SupabaseClient;
    <label>Course<select value={courseId} onChange={e=>setCourseId(e.target.value)}><option value="all">All courses</option>{courses.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
   </div>
   {confirmation&&<div className="report-save-confirmation" role="status"><span>Report {reportStatuses[confirmation.status].toLowerCase()}.{confirmation.hasNote?" Internal tutor note saved in history.":" Decision saved in history."}</span><Button variant="outline" onClick={()=>{setStatus(confirmation.status);requestAnimationFrame(()=>requestAnimationFrame(()=>{const target=document.getElementById(`problem-report-${confirmation.id}`);target?.scrollIntoView({block:"center"});target?.focus({preventScroll:true})}))}}>View updated report</Button><button type="button" className="text-button" onClick={()=>setConfirmation(null)}>Dismiss</button></div>}
-  {loading&&<p role="status">Loading reports…</p>}{error&&<p role="alert" className="report-error">{error}</p>}
+  {loading&&<SkeletonScreen label="Loading reports…"/>}{error&&<p role="alert" className="report-error">{error}</p>}
   {!loading&&!error&&<p className="muted" role="status">{shown.length} report{shown.length===1?"":"s"}{!shown.length?" match these filters.":" shown."}</p>}
   {!error&&shown.map(report=><Ticket key={report.id} client={client} report={report} onOpen={()=>onOpen(report)} onSaved={(saved,hasNote)=>{setReports(rows=>rows.map(row=>row.id===saved.id?saved:row));setConfirmation({id:saved.id,status:saved.status,hasNote})}}/>)}
  </section>;

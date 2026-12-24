@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./auth.css";
+import "./skeleton-screen.css";
 
 export const metadata: Metadata = {
   title: "Notation Education",

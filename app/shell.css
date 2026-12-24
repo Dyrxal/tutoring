@@ -96,3 +96,41 @@
  .mobile-menu-backdrop{display:block;position:fixed;inset:0;z-index:9;background:#0006}
  .mobile-menu-close{display:grid;place-items:center;align-self:flex-end;flex:none;width:44px;height:44px;color:inherit;background:transparent;border:0;border-radius:8px}
 }
+
+.sidebar nav button.active {
+  position: relative;
+  isolation: isolate;
+}
+
+.sidebar nav button.active::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--sidebar-selection-fill, #e1ecfa);
+  box-shadow: inset 0 0 0 1px var(--sidebar-selection-edge, #b9cfe8);
+  animation: sidebar-select 240ms cubic-bezier(.2, .72, .3, 1) both;
+  pointer-events: none;
+  content: "";
+}
+
+.year9-course-dark-pilot .sidebar {
+  --sidebar-selection-fill: #30454e;
+  --sidebar-selection-edge: #48616d;
+}
+
+.shell[data-student-theme="midnight"] .sidebar {
+  --sidebar-selection-fill: #2d4154;
+  --sidebar-selection-edge: #496681;
+}
+
+@keyframes sidebar-select {
+  0% { transform: scale(.976, 1.045); }
+  44% { transform: scale(1.032, .918); }
+  72% { transform: scale(.993, 1.022); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar nav button.active::before { animation: none; }
+}

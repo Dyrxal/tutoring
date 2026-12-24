@@ -1,3 +1,4 @@
+import SkeletonScreen from "./SkeletonScreen";
 import {useEffect, useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
@@ -74,7 +75,7 @@ export default function AssignPracticeTest({client, testId, names}: {client: Sup
       </label>
       <Button type="submit" disabled={busy || !studentId}>Assign test</Button>
     </div> : students ? <p>{students.length ? "All enrolled students have this test." : "No students are enrolled in this course."}</p> :
-      !message && <p role="status">Loading enrolled students…</p>}
+      !message && <SkeletonScreen label="Loading enrolled students…" layout="compact"/>}
     {assigned.length > 0 && <details>
       <summary>{assigned.length} assigned</summary>
       <ul>

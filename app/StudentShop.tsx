@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonScreen from "./SkeletonScreen";
 import "./leaderboard.css";
 import "./shop.css";
 import {useState} from "react";
@@ -43,7 +44,7 @@ export default function ShopWorkspace({client,avatarKey,tutor}:{client:SupabaseC
  const data=useEngagementRows<ShopItem>(client,shopRewardsTable);
  const rewards=styles.flatMap(style=>data.rows.filter(item=>item.template===style.id).map(item=>({...style,...item})));
  if(data.loading||data.error)return <div className="student-shop"><header className="shop-heading"><h1>Shop</h1></header>
-  {data.error?<><p role="alert">Shop items couldn’t be loaded.</p><Button variant="outline" onClick={data.reload}>Try again</Button></>:<p role="status">Loading rewards…</p>}
+  {data.error?<><p role="alert">Shop items couldn’t be loaded.</p><Button variant="outline" onClick={data.reload}>Try again</Button></>:<SkeletonScreen label="Loading rewards…" layout="cards"/>}
  </div>;
  return tutor&&client?<ManageShop client={client} rewards={rewards} reload={data.reload}/>:<StudentShop avatarKey={avatarKey} rewards={rewards}/>;
 }

@@ -1,0 +1,91 @@
+.skeleton-screen {
+  --skeleton-fill: color-mix(in srgb, var(--foreground, #18243a) 13%, var(--card, #fff));
+  min-width: 0;
+}
+
+.skeleton-screen-label {
+  margin: 0 0 10px;
+  color: var(--muted-foreground, #57667e);
+  font-size: .875rem;
+}
+
+.skeleton-screen-shapes {
+  animation: skeleton-appear 140ms ease-out 120ms both;
+}
+
+@keyframes skeleton-appear {
+  from { opacity: 0; }
+}
+
+.skeleton-screen-grid,
+.skeleton-screen-heading {
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton-screen-heading { margin-bottom: 20px; }
+
+.skeleton-screen-tile {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  min-height: 72px;
+  padding: 16px;
+  border: 1px solid var(--border, #dfe6ee);
+  border-radius: 12px;
+  background: var(--card, #fff);
+}
+
+.skeleton-screen-shapes span {
+  width: 58%;
+  height: 11px;
+  border-radius: 6px;
+  background: var(--skeleton-fill);
+}
+
+.skeleton-screen-tile span + span { width: 37%; }
+.skeleton-screen-heading span:first-child { width: min(245px, 64%); height: 25px; }
+.skeleton-screen-heading span + span { width: min(375px, 88%); }
+
+.skeleton-screen[data-layout="compact"] .skeleton-screen-tile {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.skeleton-screen[data-layout="compact"] .skeleton-screen-tile span + span { display: none; }
+
+.skeleton-screen[data-layout="question"] .skeleton-screen-tile {
+  align-content: start;
+  padding: 22px;
+  gap: 14px;
+}
+
+.skeleton-screen[data-layout="question"] .skeleton-screen-tile::after {
+  content: "";
+  height: 144px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(to bottom, var(--skeleton-fill) 0 26px, transparent 26px 36px);
+}
+
+.skeleton-screen[data-layout="paper"] {
+  width: min(100%, 420px);
+  margin-inline: auto;
+}
+
+.skeleton-screen[data-layout="paper"] .skeleton-screen-tile {
+  align-content: start;
+  min-height: 260px;
+  padding: 24px;
+}
+
+@media (min-width: 900px) {
+  .skeleton-screen[data-layout="cards"] .skeleton-screen-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .skeleton-screen[data-layout="metrics"] .skeleton-screen-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-screen-shapes { animation: none; }
+}
