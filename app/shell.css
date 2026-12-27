@@ -16,56 +16,58 @@
 .roster-assignment-summary{display:grid;gap:6px}
 .roster-assignment-summary>span,.roster-assignment-summary small{display:block}
 .roster-assignment-summary small{color:var(--muted-foreground)}
-.demo-module-grid {
+.course-module-grid {
   gap: 14px;
   align-items: start;
 }
 
-.demo-module-grid > .module {
+.course-module-grid > .module {
   display: contents;
 }
 
-.demo-module-grid :is(.module-header, .module-lessons) {
+.course-module-grid :is(.module-header, .module-lessons) {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
 }
 
-.demo-module-grid .module-header:has([aria-expanded="true"]) {
+.course-module-grid .module-header:has([aria-expanded="true"]) {
   border-color: var(--primary);
 }
 
-.demo-module-grid .module-top {
+.course-module-grid .module-header .module-top {
+  min-width: 0;
   padding: 14px 16px;
   overflow-wrap: anywhere;
 }
 
-.demo-module-grid .module-lessons {
+.course-module-grid .module-lessons {
   grid-column: 1 / -1;
   padding: 14px clamp(12px, 3vw, 24px) 10px;
   background: var(--card);
 }
 
-.demo-module-grid .module-lessons h3 {
+.course-module-grid .module-lessons h3 {
   margin: 0 0 6px;
   color: var(--foreground);
   font-size: 15px;
   overflow-wrap: anywhere;
 }
 
-.demo-module-grid .lesson-row {
+.course-module-grid .lesson-row {
   gap: clamp(8px, 2vw, 15px);
   border-color: var(--border);
   overflow-wrap: anywhere;
 }
 
-.demo-module-grid .lesson-row > span:nth-child(2) {
+.course-module-grid .lesson-row > span:nth-child(2) {
   min-width: 0;
 }
 
-.demo-module-grid .lesson-row > :is(.status, svg),
-.demo-module-grid .module-top > svg {
+.course-module-grid .lesson-row > :is(.status, svg),
+.course-module-grid .module-top > svg,
+.course-module-grid .module-edit {
   flex-shrink: 0;
 }
 
@@ -76,7 +78,7 @@
 }
 
 @media (min-width: 1000px) {
-  .demo-module-grid {
+  .course-module-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     /* Let the paired card fill the preceding slot before the full-width panel. */
     grid-auto-flow: row dense;
