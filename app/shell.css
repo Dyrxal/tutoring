@@ -84,7 +84,40 @@
 }
 
 .task-deadline-fields{display:grid;gap:8px;align-content:start}
-.flagged-questions-disclosure>summary{cursor:pointer;font-weight:650}
+.flagged-questions-disclosure {
+  margin-block: 24px;
+  padding-inline: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.flagged-questions-disclosure > summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 14px;
+}
+.flagged-questions-disclosure > .flagged-questions { margin-block: 8px 20px; }
+
+:is(.report-filters, .flag-filters) label:has(> select) > select,
+.test-type-filter > select {
+  appearance: none;
+  grid-area: 2 / 1;
+  padding-inline-end: 36px;
+}
+:is(.report-filters, .flag-filters) label:has(> select)::after,
+.test-type-filter::after {
+  content: "";
+  grid-area: 2 / 1;
+  align-self: center;
+  justify-self: end;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 15px;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  pointer-events: none;
+}
 
 /* Keep every navigation item reachable on shorter screens. */
 .shell > .sidebar { overflow-y: auto; }
