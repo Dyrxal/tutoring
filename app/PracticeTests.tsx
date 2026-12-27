@@ -194,7 +194,7 @@ export default function PracticeTests({client, userId, tutor, email, courses, st
 
   const papers = catalogue?.papers.filter(p => p.course_id === selectedCourse && (!kind || kindOf(p) === kind));
   const chapters = [...groupRows(papers ?? [], paper => String(chapterOf(paper)))].sort(([a], [b]) => (Number(a) || Infinity) - (Number(b) || Infinity));
-  const defaultChapter = chapters.find(([chapter]) => recentChapter === selectedCourse + ":" + chapter)?.[0] ?? chapters[0]?.[0];
+  const defaultChapter = chapters.find(([chapter]) => recentChapter === selectedCourse + ":" + chapter)?.[0];
   const attempts = groupRows(catalogue?.history ?? [], row => row.test_id);
   return <div className="test-workspace">
     <div className="test-row test-heading">
