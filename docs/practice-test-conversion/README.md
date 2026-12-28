@@ -9,9 +9,11 @@ Drive title searches for CT, KC and expanded names, the source-folder listings a
 | Year 9 Chapter Tests | 10 |
 | Year 9 Knowledge Checkpoints | 34 |
 | Year 10 Chapter Tests | 10 |
-| Year 10 Knowledge Checkpoints | 0 located |
+| Year 10 Knowledge Checkpoints | 36 later supplied |
 
 This is a public code repository. The working inventory with Drive IDs, private solution locations, reviewed question content, original row snapshots and generated SQL lives in the task workspace under `/workspace/work/practice-conversion`. Only student-facing diagram excerpts, scripts and verification metadata belong in Git.
+
+The initial 54-paper release preceded the upload of 36 Year 10 Knowledge Checkpoints. The new student papers and handwritten solutions were matched by chapter and checkpoint. Their conversion begins at batch 19.
 
 ## Import and verification
 
