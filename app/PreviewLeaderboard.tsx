@@ -9,7 +9,7 @@ import {Button} from "@/components/ui/button";
 import {Progress} from "@/components/ui/progress";
 import {useExtraTasks} from "./NextTasks";
 import {StudentAvatar} from "./StudentAvatar";
-import {useDemoRows,useDemoSave} from "./demo-tutor-data";
+import {useEngagementRows,useEngagementSave} from "./engagement-data";
 import {homeworkPointValue,practicePointValue,weeklyLeaderboardPoints,weeklyPointGoal,type LeaderboardEvent} from "./preview-leaderboard-data";
 
 const sampleClassmates=[
@@ -35,7 +35,7 @@ type StudentChoice={id:string;full_name:string;avatar_key?:string|null};
 type TutorView={students:StudentChoice[];enrolments:{student_id:string;course_id:string}[]};
 
 export default function LeaderboardWorkspace({tutor,...props}:Props&{tutor?:TutorView}){
- const events=useDemoRows<LeaderboardEvent>(props.client,"demo_leaderboard_events");
+ const events=useEngagementRows<LeaderboardEvent>(props.client,"demo_leaderboard_events");
  const [chosen,setChosen]=useState("");
  const student=tutor?.students.find(item=>item.id===chosen)??tutor?.students[0];
  const studentId=student?.id??props.studentId;
@@ -46,7 +46,7 @@ export default function LeaderboardWorkspace({tutor,...props}:Props&{tutor?:Tuto
 }
 
 function LeaderboardControls({client,studentId,students,onSelect,reload}:{client:SupabaseClient;studentId:string;students:StudentChoice[];onSelect:(id:string)=>void;reload:()=>void}){
- const {pending,feedback,save}=useDemoSave(reload);
+ const {pending,feedback,save}=useEngagementSave(reload);
  const [confirmReset,setConfirmReset]=useState(false);
  return <section className="engagement-controls" aria-label="Tutor leaderboard controls">
   <h2>Manage leaderboard</h2>
@@ -74,7 +74,7 @@ function LeaderboardControls({client,studentId,students,onSelect,reload}:{client
 }
 
 function StudentLeaderboard({client,actorId,name,avatar,ready,progressError,onRetryProgress,onPractice,onHomework,events,controls,...activity}:Props&{
- actorId:string;name:string;events:ReturnType<typeof useDemoRows<LeaderboardEvent>>;controls?:ReactNode;
+ actorId:string;name:string;events:ReturnType<typeof useEngagementRows<LeaderboardEvent>>;controls?:ReactNode;
 }){
  const {rows,loading,error,reload}=useExtraTasks(client,activity.studentId,actorId);
  const points=weeklyLeaderboardPoints({...activity,assignments:rows,events:events.rows});

@@ -1,4 +1,5 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
+import {listRows} from "./paginated-rows";
 
 export const reportCategories={incorrect_answer:"Incorrect answer",unclear_wording:"Unclear wording",formatting:"Formatting",other:"Other"} as const;
 export const reportStatuses={new:"New",accepted:"Accepted",resolved:"Resolved",ignored:"Ignored"} as const;
@@ -28,16 +29,15 @@ export async function manageProblemReport(client:SupabaseClient,action:ReportAct
  const {data,error}=await client.rpc("manage_problem_report",{p_action_id:action.id,p_report_id:action.reportId,p_expected_status:action.expectedStatus,p_status:action.status,p_internal_note:action.note});
  if(error||!data)throw new Error(reportError(error));return data as ProblemReport;
 }
-async function allRows(client:SupabaseClient,table:string,reportId?:string){
- const rows:unknown[]=[];
- for(let offset=0;;offset+=500){
-  let query=client.from(table).select("*");if(reportId)query=query.eq("report_id",reportId);
-  const {data,error}=await query.order("created_at",{ascending:false}).order("id").range(offset,offset+499);
-  if(error)throw new Error(reportError(error));rows.push(...(data||[]));if((data||[]).length<500)return rows;
- }
+function reportRows<T>(client:SupabaseClient,table:string,reportId?:string){
+ return listRows<T>((from,to)=>{
+  let query=client.from(table).select("*");
+  if(reportId)query=query.eq("report_id",reportId);
+  return query.order("created_at",{ascending:false}).order("id").range(from,to);
+ },reportError);
 }
-export async function fetchProblemReports(client:SupabaseClient){return await allRows(client,"problem_reports") as ProblemReport[]}
-export async function fetchReportHistory(client:SupabaseClient,reportId:string){return await allRows(client,"problem_report_history",reportId) as ReportHistory[]}
+export function fetchProblemReports(client:SupabaseClient){return reportRows<ProblemReport>(client,"problem_reports")}
+export function fetchReportHistory(client:SupabaseClient,reportId:string){return reportRows<ReportHistory>(client,"problem_report_history",reportId)}
 /** Verify the tutor-only history before confirming a decision or clearing its draft. */
 export async function saveReportDecision(client:SupabaseClient,action:ReportAction){
  const report=await manageProblemReport(client,action);

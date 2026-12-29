@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
+import {listRows} from "./paginated-rows";
 
 export const engagementPreview=process.env.NEXT_PUBLIC_LMS_TARGET==="preview";
 export const leaderboardEventsTable=engagementPreview?"demo_leaderboard_events":"leaderboard_events";
@@ -10,19 +11,16 @@ export function useEngagementRows<T>(client:SupabaseClient|null,table:string){
  const [revision,refresh]=useState(0);
  useEffect(()=>{
   if(!client)return;
-  let active=true;
-  async function load(db:SupabaseClient){
-   const rows:T[]=[];
-   for(let start=0;active;start+=500){
-    const {data,error}=await db.from(table).select("*").order("id").range(start,start+499);
-    if(!active)return;
-    if(error){setState({rows:[],loading:false,error:"Could not load the latest changes."});return;}
-    rows.push(...(data as T[]));
-    if(data.length<500){setState({rows,loading:false,error:""});return;}
-   }
-  }
-  void load(client).catch(()=>{if(active)setState({rows:[],loading:false,error:"Could not load the latest changes."})});
-  return()=>{active=false};
+  const load = new AbortController();
+  void listRows<T>((from,to)=>{
+   load.signal.throwIfAborted();
+   return client.from(table).select("*").order("id").range(from,to);
+  }).then(rows=>{
+   if(!load.signal.aborted)setState({rows,loading:false,error:""});
+  },()=>{
+   if(!load.signal.aborted)setState({rows:[],loading:false,error:"Could not load the latest changes."});
+  });
+  return()=>load.abort();
  },[client,table,revision]);
  return {...state,reload:()=>refresh(value=>value+1)};
 }

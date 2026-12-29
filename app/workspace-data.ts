@@ -1,6 +1,8 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {ReviewAttempt} from "./mistake-review";
 import type {ExtraTask,TaskAttempt} from "./next-tasks";
+import {listRows} from "./paginated-rows";
+export {listRows} from "./paginated-rows";
 
 export type QuestionIndexRow={id:string;lesson_id:string;position:number};
 export type ProgressRow={student_id:string;lesson_id:string;completed_at:string|null;last_accessed_at:string|null};
@@ -14,17 +16,6 @@ export function groupRows<T>(rows:T[],key:(row:T)=>string){
   else groups.set(id,[row]);
  }
  return groups;
-}
-
-type RangeQuery=(from:number,to:number)=>PromiseLike<{data:unknown[]|null;error:{message:string}|null}>;
-export async function listRows<T>(query:RangeQuery){
- const rows:T[]=[];
- for(let from=0;;from+=500){
-  const {data,error}=await query(from,from+499);
-  if(error)throw new Error(error.message);
-  rows.push(...((data??[]) as T[]));
-  if(!data||data.length<500)return rows;
- }
 }
 
 export async function tutorOverview(client:SupabaseClient){

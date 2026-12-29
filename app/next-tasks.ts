@@ -1,4 +1,5 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
+import {listRows} from "./paginated-rows";
 
 // Tasks reference the existing lesson catalogue. Completion is never stored twice.
 export type TaskLesson={id:string;title:string;position:number;questionCount?:number;questions:{id:string}[]};
@@ -70,9 +71,12 @@ export function extraTaskItems(rows:ExtraTask[],studentId:string,courses:TaskCou
 export function taskSaveError(error:{code?:string;message?:string}|null):string{
  return error?.code&&["PGRST202","PGRST205","42P01","42883"].includes(error.code)?"Tutor-added tasks need their one-time database setup. Run 20261012_next_tasks.sql in Supabase SQL Editor.":error?.message||"Tasks could not be saved. Please retry.";
 }
-export async function fetchExtraTasks(client:SupabaseClient,studentId:string,activeOnly=false){
- const rows:ExtraTask[]=[];
- for(let offset=0;;offset+=500){let request=client.from("student_lesson_tasks").select("*").eq("student_id",studentId);if(activeOnly)request=request.is("removed_at",null);const {data,error}=await request.order("assigned_at").order("sort_order").order("id").range(offset,offset+499);if(error)throw new Error(taskSaveError(error));rows.push(...(data||[]));if((data||[]).length<500)return rows;}
+export function fetchExtraTasks(client:SupabaseClient,studentId:string,activeOnly=false){
+ return listRows<ExtraTask>((from,to)=>{
+  let query=client.from("student_lesson_tasks").select("*").eq("student_id",studentId);
+  if(activeOnly)query=query.is("removed_at",null);
+  return query.order("assigned_at").order("sort_order").order("id").range(from,to);
+ },taskSaveError);
 }
 export async function addExtraTasks(client:SupabaseClient,tutorId:string,studentId:string,items:TaskSelection[]){
  const {data,error}=await client.rpc("assign_student_lesson_tasks",{p_tutor_id:tutorId,p_student_id:studentId,p_items:items});
