@@ -15,6 +15,8 @@ This is a public code repository. The working inventory with Drive IDs, private 
 
 The initial 54-paper release preceded the upload of 36 Year 10 Knowledge Checkpoints. The new student papers and handwritten solutions were matched by chapter and checkpoint. Their conversion begins at batch 19.
 
+All 36 Year 10 Knowledge Checkpoints are published and verified on the demo across batches 19–30. They cover 432 questions, 837 answer parts and 2,160 marks. The final preview catalogue readback matched all 36 assessment IDs and tutor solution references.
+
 ## Import and verification
 
 1. Select up to three papers from the inventory. Match each local PDF SHA-256 to Drive and review each question, table and diagram alongside the same-version worked solutions.
