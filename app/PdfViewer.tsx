@@ -12,13 +12,13 @@ type Props = {client: SupabaseClient; path: string; title: string} & (
   {paper: true; onClose?: never} | {paper?: false; onClose: () => void}
 );
 
-async function downloadPdf(client: SupabaseClient, path: string, paper: boolean) {
+async function downloadPdf(client: SupabaseClient, path: string, paper: boolean, signal: AbortSignal) {
   if (paper && path === "demo/number-algebra.pdf" && process.env.NEXT_PUBLIC_LMS_TARGET === "preview") {
-    const response = await fetch("/number-algebra.pdf");
+    const response = await fetch("/number-algebra.pdf", {signal});
     if (!response.ok) throw new Error("Sample paper unavailable");
     return response.blob();
   }
-  const {data, error} = await client.storage.from(paper ? "practice-tests" : "lesson-resources").download(path);
+  const {data, error} = await client.storage.from(paper ? "practice-tests" : "lesson-resources").download(path, {}, {signal});
   if (error || !data) throw new Error("Unable to open this document");
   return data;
 }
@@ -33,31 +33,31 @@ export default function PdfViewer({client, path, title, paper = false, onClose}:
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    let disposed = false;
+    const download = new AbortController();
     let task: ReturnType<typeof import("pdfjs-dist").getDocument> | undefined;
     let fileUrl = "";
     async function open() {
       try {
-        const data = await downloadPdf(client, path, paper);
-        if (disposed) return;
+        const data = await downloadPdf(client, path, paper, download.signal);
+        if (download.signal.aborted) return;
         if (paper) {
-          fileUrl = URL.createObjectURL(new Blob([data], {type: "application/pdf"}));
+          fileUrl = URL.createObjectURL(data.type === "application/pdf" ? data : new Blob([data], {type: "application/pdf"}));
           setUrl(fileUrl);
         }
         const pdf = await import("pdfjs-dist");
         const bytes = new Uint8Array(await data.arrayBuffer());
-        if (disposed) return;
+        if (download.signal.aborted) return;
         pdf.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
         task = pdf.getDocument({data: bytes});
         const loaded = await task.promise;
-        if (!disposed) setDoc(loaded);
+        if (!download.signal.aborted) setDoc(loaded);
       } catch {
-        if (!disposed) setError("Unable to open this document.");
+        if (!download.signal.aborted) setError("Unable to open this document.");
       }
     }
     void open();
     return () => {
-      disposed = true;
+      download.abort();
       void task?.destroy();
       if (fileUrl) URL.revokeObjectURL(fileUrl);
     };

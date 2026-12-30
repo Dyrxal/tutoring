@@ -10,12 +10,15 @@ import {
   attemptDate, draftKey, hasPrompts, loadTests, readDraft, totalMarks,
   type AttemptSummary, type Paper, type PaperSummary, type TestAttempt, type TestCourse
 } from "./practice-tests";
-import {AnswerSheet, MarkSheet, PaperEmail, TestResult} from "./TestSheets";
 import {DrivePaper, TutorFolder} from "./TestDrive";
 import AssignPracticeTest from "./AssignPracticeTest";
-import MathText from "./MathText";
 import "./practice-tests.css";
 
+const AnswerSheet = lazy(() => import("./TestSheets").then(module => ({default: module.AnswerSheet})));
+const MarkSheet = lazy(() => import("./TestSheets").then(module => ({default: module.MarkSheet})));
+const PaperEmail = lazy(() => import("./TestSheets").then(module => ({default: module.PaperEmail})));
+const TestResult = lazy(() => import("./TestSheets").then(module => ({default: module.TestResult})));
+const MathText = lazy(() => import("./MathText"));
 const PdfViewer = lazy(() => import("./PdfViewer"));
 const PublishTest = lazy(() => import("./PublishTest"));
 const HandwrittenResult = lazy(() => import("./HandwrittenResult"));
