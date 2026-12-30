@@ -20,6 +20,7 @@ Do not run the historic `supabase/schema.sql` or other setup files on production
 
 ## Verification
 
+- `pnpm test:practice-flow`: browser check for assigning, resuming, submitting, and marking a practice test with synthetic accounts. See the [practice-test runbook](docs/practice-test-flow.md).
 - `pnpm test:config`: backend isolation and key validation.
 - `pnpm exec tsc --noEmit --incremental false`: TypeScript check.
 - `pnpm test:preflight`: 33 release-tooling checks, including wrong backend, exposed secrets, stale evidence, candidate/package drift and incomplete reports.
