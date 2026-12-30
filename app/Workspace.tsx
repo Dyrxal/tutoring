@@ -1,7 +1,7 @@
 "use client";
 import "./shell.css";
 import {readWorkspaceLocation,workspaceLocation} from "./workspace-location";
-import {lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
+import {lazy,Suspense,useEffect,useEffectEvent,useMemo,useRef,useState} from "react";
 import {useProximityGlow} from "./use-proximity-glow";
 import type {Session} from "@supabase/supabase-js";
 import {db} from "./backend-client";
@@ -113,7 +113,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const [openedLesson,setOpenedLesson]=useState<{id:string;version:number;revision:number;lesson?:Lesson;error?:string}>();
  const [targetQuestion,setTargetQuestion]=useState<string|null>(null);
  const [lessonRevision,setLessonRevision]=useState(0);
- const [dashboardProgress,setDashboardProgress]=useState<{scope:string;index:DashboardQuestion[];error?:string}>();
+ const [dashboardProgress,setDashboardProgress]=useState<{scope:string;lessonIds:ReadonlySet<string>;index:DashboardQuestion[];error?:string}>();
  const [dashboardRevision,setDashboardRevision]=useState(0);
  const [reviewOpen,setReviewOpen]=useState(false);
  const [flagsOpen,setFlagsOpen]=useState(false);
@@ -128,10 +128,11 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const homeworkEnabled=!isTutor;
  const studentHomework=useExtraTasks(homeworkEnabled&&session?db:null,userId,userId,true);
  const previousPage=useRef(page);
- useEffect(()=>{
-  if(page==="Dashboard"&&previousPage.current!=="Dashboard")void studentHomework.reload();
-  previousPage.current=page;
- },[page]);
+ function changePage(next:string){
+  if(next==="Dashboard"&&previousPage.current!=="Dashboard")void studentHomework.reload();
+  previousPage.current=next;
+  setPageState(next);
+ }
  const selection=openedLesson?.id===lessonId&&openedLesson.version===catalogueVersion&&openedLesson.revision===lessonRevision?openedLesson:undefined;
  const practiceQuestionsReady=!db||!!selection?.lesson;
  const practiceHistoryReady=practiceQuestionsReady;
@@ -177,12 +178,16 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const recentDashboardTask=useMemo(()=>last?visible.flatMap(course=>course.modules.flatMap(chapter=>chapter.lessons.map(lesson=>({course,chapter,lesson}))))
   .find(task=>task.lesson.id===last):undefined,[visible,last]);
  const dashboardTask=useMemo(()=>recentDashboardTask??automaticNextTask(visible,completed,last),[recentDashboardTask,visible,completed,last]);
+ const continuationLessonId=page==="Dashboard"?dashboardTask?.lesson.id:undefined;
  const dashboardLessonIds=useMemo(()=>[...new Set([
   ...studentHomework.rows.filter(row=>!row.removed_at).map(row=>row.lesson_id),
-  ...(dashboardTask?[dashboardTask.lesson.id]:[])
- ])].sort(),[studentHomework.rows,dashboardTask]);
- const dashboardScope=JSON.stringify([userId,catalogueVersion,dashboardRevision,dashboardLessonIds]);
- const currentDashboard=dashboardProgress?.scope===dashboardScope?dashboardProgress:undefined;
+  ...(continuationLessonId?[continuationLessonId]:[])
+ ])].sort(),[studentHomework.rows,continuationLessonId]);
+ const dashboardScope=JSON.stringify([userId,catalogueVersion,dashboardRevision]);
+ const currentDashboard=dashboardProgress?.scope===dashboardScope&&
+  dashboardLessonIds.every(id=>dashboardProgress.lessonIds.has(id))?dashboardProgress:undefined;
+ // The lesson view can reuse the homework index. Only the dashboard needs the continuation card.
+ const needsDashboardIndex=page==="Dashboard"||(!currentDashboard&&dashboardLessonIds.length>0);
  const dashboardIndex=useMemo(()=>groupRows(currentDashboard?.index??[],row=>row.lesson_id),[currentDashboard]);
  const homeworkCourses=useMemo(()=>visible.map(course=>({...course,modules:course.modules.map(chapter=>({...chapter,lessons:chapter.lessons.map(item=>({...item,questions:dashboardIndex.get(item.id)??item.questions}))}))})),[visible,dashboardIndex]);
  const lessonAnswers=useMemo(()=>answeredLessonQuestions(userId,attemptRecords),[userId,attemptRecords]);
@@ -240,27 +245,28 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   const current=window.location;
   const target=workspaceLocation(current.href,next,course,lesson,assignment);
   if(target!==current.pathname+current.search+current.hash)history.pushState(null,"",target);
-  setPageState(next);
+  changePage(next);
  }
+ const restorePage=useEffectEvent(()=>{
+  setLessonRevision(value=>value+1);
+  const route=readWorkspaceLocation(window.location.search,isTutor);
+  changePage(route.page);
+  setCourseId(route.course??null);
+  setLessonId(route.lesson??null);
+  setHomeworkId(route.homework);
+  setResumeOnOpen(!!route.homework);
+  setTargetQuestion(null);
+  setEditingLesson(false);
+  setQuestionEditor(null);
+  setAnswers({});
+  setShortAnswers({});
+  setMobile(false);
+ });
  useEffect(()=>{
-  function restorePage(){
-   setLessonRevision(value=>value+1);
-   const route=readWorkspaceLocation(window.location.search,isTutor);
-   setPageState(route.page);
-   setCourseId(route.course??null);
-   setLessonId(route.lesson??null);
-   setHomeworkId(route.homework);
-   setResumeOnOpen(!!route.homework);
-   setTargetQuestion(null);
-   setEditingLesson(false);
-   setQuestionEditor(null);
-   setAnswers({});
-   setShortAnswers({});
-   setMobile(false);
-  }
-  restorePage();
-  window.addEventListener("popstate",restorePage);
-  return()=>window.removeEventListener("popstate",restorePage);
+  const onPopState=()=>restorePage();
+  onPopState();
+  window.addEventListener("popstate",onPopState);
+  return()=>window.removeEventListener("popstate",onPopState);
  },[isTutor]);
  const openCourse=(id:string)=>{setHomeworkId(undefined);setCourseId(id);setLessonId(null);setPage("Course",id);setExpanded(isTutor?null:courses.find(c=>c.id===id)?.modules[0]?.id||null)};
  function openFlaggedQuestion(flag:{course_id:string|null;lesson_id:string|null;question_id:string|null}){
@@ -323,14 +329,14 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   return()=>{active=false};
  },[session?.user.id,isTutor,page,catalogueReady,overviewRevision]);
  useEffect(()=>{
-  if(!db||isTutor||!catalogueReady||studentHomework.loading||studentHomework.error)return;
+  if(!db||isTutor||!catalogueReady||studentHomework.loading||studentHomework.error||!needsDashboardIndex)return;
   let active=true;
-  const client=db,scope=dashboardScope;
+  const client=db,scope=dashboardScope,lessonIds=new Set(dashboardLessonIds);
   void dashboardQuestions(client,dashboardLessonIds,userId).then(index=>{
-   if(active)setDashboardProgress({scope,index});
-  }).catch(error=>{if(active)setDashboardProgress({scope,index:[],error:error.message})});
+   if(active)setDashboardProgress({scope,lessonIds,index});
+  }).catch(error=>{if(active)setDashboardProgress({scope,lessonIds,index:[],error:error.message})});
   return()=>{active=false};
- },[dashboardScope,studentHomework.loading,studentHomework.error,isTutor,catalogueReady]);
+ },[dashboardScope,dashboardLessonIds,needsDashboardIndex,studentHomework.loading,studentHomework.error,isTutor,catalogueReady,userId]);
  useEffect(()=>{
   if(!db||page!=="Lesson"||!lessonId||index<0)return;
   let active=true;
