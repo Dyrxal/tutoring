@@ -4,20 +4,108 @@ import {BookOpen,Play,Check,FileText} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import MathText,{MathHelp,MathTools} from "./MathText";
 import {resolveLessonFlow,type Activity,type Flow} from "./lesson-template";
+import {formatVideoTime,lessonVideo,parseVideoTime,saveLessonVideoLink,videoNoteLimit} from "./media-urls";
 import LessonTemplateEditor from "./LessonTemplateEditor";
 export type {Activity,Flow} from "./lesson-template";
 
 export type LessonContent={id:string;title:string;objective:string;notes:string;worked_example:string;video_url:string|null;lesson_flow?:Flow|null;notes_image_path?:string|null;notes_image_alt?:string;example_image_path?:string|null;example_image_alt?:string};
 export type ImageEdit={file:File|null;alt:string;remove:boolean};
 
-function VideoSlot({lesson,video,canEdit,onSave}:{lesson:LessonContent;video:string|null;canEdit:boolean;onSave?:(url:string|null)=>Promise<boolean>}){
- const [url,setUrl]=useState(lesson.video_url||"");
+function VideoSlot({lesson,video,canEdit,onSave,practiceLabel}:{lesson:LessonContent;video:string|null;canEdit:boolean;onSave?:(url:string|null)=>Promise<boolean>;practiceLabel:string}){
+ const saved=lessonVideo(lesson.video_url||"");
+ const [url,setUrl]=useState(saved?.link??lesson.video_url??"");
+ const [start,setStart]=useState(saved?.start==null?"":formatVideoTime(saved.start));
+ const [stop,setStop]=useState(saved?.stop==null?"":formatVideoTime(saved.stop));
+ const [note,setNote]=useState(saved?.note||"");
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState("");
- const submit=async(next:string|null)=>{if(!onSave)return;setSaving(true);setError("");try{const ok=await onSave(next);if(!ok)setError("Could not save the video link. Please try again.");else setUrl(next||"")}finally{setSaving(false)}};
- return <section className="learning-card video-slot"><div className="video-slot-heading"><span className="eyebrow">VIDEO EXPLANATION</span>{video&&<span className="video-ready">Video added</span>}</div>
-  {video?<div className="video"><iframe src={video} title={`${lesson.title} video`} allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/></div>:<div className="video-slot-empty"><Play size={19}/><span>{canEdit?"Add your video when it is ready.":"Your tutor will add a video explanation here."}</span></div>}
-  {canEdit&&<form className="video-url-form" onSubmit={e=>{e.preventDefault();const value=url.trim();if(!value){setError("Paste a YouTube or Vimeo link.");return}try{const host=new URL(value).hostname.toLowerCase();if(!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com","vimeo.com","www.vimeo.com"].includes(host))throw new Error();}catch{setError("Use a YouTube or Vimeo video URL.");return}submit(value)}}><label htmlFor={`video-url-${lesson.id}`}>YouTube video URL</label><div className="video-input-row"><input id={`video-url-${lesson.id}`} type="url" placeholder="https://www.youtube.com/watch?v=…" value={url} onChange={e=>setUrl(e.target.value)} /><Button type="submit" disabled={saving}>{saving?"Saving…":"Save link"}</Button></div>{lesson.video_url&&<button type="button" className="text-button" disabled={saving} onClick={()=>submit(null)}>Remove video</button>}{error&&<p role="alert" className="video-error">{error}</p>}</form>}
+ const draft=lessonVideo(url.trim());
+ const firstSecond=saved?.start??0;
+ const recommendedStop=saved?.stop;
+ const duration=recommendedStop==null?0:recommendedStop-firstSecond;
+ const durationLabel=[Math.floor(duration/60)?`${Math.floor(duration/60)} min`:"",duration%60?`${duration%60} sec`:""].filter(Boolean).join(" ");
+
+ function changeUrl(next:string){
+  const source=lessonVideo(next.trim());
+  setUrl(source?.note||source?.stop!=null?source.link:next);
+  if(!source)return;
+  setStart(source.start==null?"":formatVideoTime(source.start));
+  setStop(source.stop==null?"":formatVideoTime(source.stop));
+  setNote(source.note);
+ }
+
+ async function submit(next:string|null){
+  if(!onSave||saving)return;
+  setSaving(true);
+  setError("");
+  try{
+   if(!await onSave(next)){
+    setError("Could not save the video. Try again.");
+    return;
+   }
+   changeUrl(next||"");
+   if(!next){setStart("");setStop("");setNote("")}
+  }catch{
+   setError("Could not save the video. Try again.");
+  }finally{
+   setSaving(false);
+  }
+ }
+
+ function save(event:React.FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!draft){setError("Enter a valid YouTube or Vimeo link.");return}
+  if(draft.platform==="vimeo"){void submit(url.trim());return}
+  const startTime=parseVideoTime(start), stopTime=parseVideoTime(stop);
+  if((start.trim()&&startTime===null)||(stop.trim()&&stopTime===null)){
+   setError("Enter times like 2:10 or 1:02:10.");return;
+  }
+  if(stopTime!==null&&stopTime<=(startTime??0)){
+   setError("The recommended stop must be after the start.");return;
+  }
+  void submit(saveLessonVideoLink(url.trim(),startTime,stopTime,note));
+ }
+
+ return <section className="learning-card video-slot">
+  <div className="video-slot-heading"><span className="eyebrow">VIDEO EXPLANATION</span></div>
+  {video?<div className="lesson-video-content">
+   {(recommendedStop!=null||saved?.note)&&<div className="lesson-video-guide">
+    {recommendedStop!=null&&<>
+     <strong>Recommended watch · {formatVideoTime(firstSecond)}–{formatVideoTime(recommendedStop)} ({durationLabel})</strong>
+     <p>At {formatVideoTime(recommendedStop)}, try the practice questions or keep watching.</p>
+    </>}
+    {saved?.note&&<p>{saved.note}</p>}
+   </div>}
+   <div className="video"><iframe src={video} title={`${lesson.title} video`} allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/></div>
+   <Button asChild variant="outline"><a href="#lesson-practice" onClick={event=>{
+    const practice=document.getElementById("lesson-practice");
+    if(!practice)return;
+    event.preventDefault();
+    practice.focus({preventScroll:true});
+    practice.scrollIntoView();
+   }}>{practiceLabel}</a></Button>
+  </div>:<div className="video-slot-empty"><Play size={19}/><span>{canEdit?"Add a lesson video.":"Your tutor will add a video explanation here."}</span></div>}
+  {canEdit&&<details className="lesson-video-editor" open={!video||undefined}>
+   <summary>{video?"Edit video and watch window":"Add video"}</summary>
+   <form className="video-url-form" onSubmit={save}>
+    <fieldset disabled={saving}>
+     <label>YouTube or Vimeo link<input type="url" required value={url} onChange={event=>changeUrl(event.target.value)}/></label>
+     {draft?.platform==="youtube"&&<>
+      <div className="lesson-video-times">
+       <label>Start at<input value={start} onChange={event=>setStart(event.target.value)} placeholder="0:00" aria-describedby="lesson-video-time-help"/></label>
+       <label>Recommend stopping at<input value={stop} onChange={event=>setStop(event.target.value)} placeholder="10:10" aria-describedby="lesson-video-time-help"/></label>
+      </div>
+      <p id="lesson-video-time-help" className="learning-hint">Optional. Use minutes:seconds. The video can keep playing past the recommended stop.</p>
+      <label>Note for students (optional)<textarea value={note} onChange={event=>setNote(event.target.value)} maxLength={videoNoteLimit} rows={2} placeholder="What does this clip cover? Where can students find the remaining examples?"/></label>
+     </>}
+     <div className="lesson-video-actions">
+      <Button type="submit">{saving?"Saving…":"Save video"}</Button>
+      {lesson.video_url&&<Button type="button" variant="ghost" onClick={()=>void submit(null)}>Remove video</Button>}
+     </div>
+    </fieldset>
+    {error&&<p role="alert" className="video-error">{error}</p>}
+   </form>
+  </details>}
  </section>
 }
 
@@ -35,8 +123,8 @@ export function LessonFlow({lesson,video,practice,resources,notesImage,exampleIm
  const reviewActivity=(key:"recall"|"application"|"review")=>flow.template?.common_mistakes_source===key?undefined:flow[key];
  return <div key={lesson.id} className="learning-path">
   <div className="learning-intro"><span className="eyebrow">LEARNING GOAL</span><p><MathText text={lesson.objective||"Understand and practise this lesson's key idea."}/></p><div className="learning-route">Watch the explanation <span>→</span> Answer the questions <span>→</span> Review your answers</div></div>
-  <VideoSlot key={lesson.id} lesson={lesson} video={video} canEdit={canEditVideo} onSave={onSaveVideo}/>
-  <section className="learning-card practice-set"><span className="eyebrow">PRACTICE QUESTIONS</span><h2>Now try it yourself</h2><p className="learning-hint">{homework?"Answer the required questions below. You can use this lesson’s explanations and examples as you work.":structured?"Watch the video, answer all eight core questions, then complete the lesson. Suggested practice is optional.":"Work out each answer before submitting. You will see an explanation after you answer."}</p>
+  <VideoSlot key={JSON.stringify([lesson.id,lesson.video_url])} lesson={lesson} video={video} canEdit={canEditVideo} onSave={onSaveVideo} practiceLabel={structured&&!homework?"Start core questions":"Go to practice"}/>
+  <section id="lesson-practice" tabIndex={-1} className="learning-card practice-set"><span className="eyebrow">PRACTICE QUESTIONS</span><h2>Now try it yourself</h2><p className="learning-hint">{homework?"Answer the required questions below. You can use this lesson’s explanations and examples as you work.":structured?"Answer all eight core questions to complete the lesson. Use the video if helpful. Suggested practice is optional.":"Work out each answer before submitting. You will see an explanation after you answer."}</p>
    {(lesson.notes||lesson.worked_example||notesImage||exampleImage||(guidedVisible&&flow.guided?.prompt))&&<details className="practice-support" open={!video||undefined}><summary>Need help? Review the key ideas and worked example</summary><div className="practice-support-content">{(lesson.notes||notesImage)&&<div><h3><BookOpen size={18}/> Key ideas</h3>{lesson.notes&&<p className="lesson-text"><MathText text={lesson.notes}/></p>}{notesImage}</div>}{(lesson.worked_example||exampleImage)&&<div id={structured?"lesson-worked-example":undefined} tabIndex={structured?-1:undefined}><h3>Worked example</h3>{lesson.worked_example&&<p className="lesson-text"><MathText text={lesson.worked_example}/></p>}{exampleImage}</div>}{guidedVisible&&flow.guided?.prompt&&<Reveal label="YOUR TURN" activity={flow.guided} tip="Work through the steps yourself before revealing the explanation."/>}</div></details>}
    {!commonMistakesAfterPractice&&(commonMistakes?.prompt||commonMistakes?.solution)&&<details className="practice-support common-mistakes"><summary>Common mistakes</summary><div className="practice-support-content">{commonMistakes.prompt&&!/^common mistakes\s*$/i.test(commonMistakes.prompt.trim())&&<p className="lesson-text"><MathText text={commonMistakes.prompt}/></p>}{commonMistakes.solution&&<p className="lesson-text"><MathText text={commonMistakes.solution}/></p>}</div></details>}
    {!homework&&questionCount>0&&(!structured||canEditVideo)&&<p className="question-count" aria-live="polite">{answeredCount} of {questionCount} {structured&&!canEditVideo?"core questions":"questions"} answered</p>}{practice}

@@ -1136,3 +1136,17 @@
 .homework-group .outline{padding-top:0;border-top:0}
 .homework-group .outline button{justify-content:space-between}
 @media(max-width:800px){.lesson-aside.homework-view-aside{display:block}.homework-group{position:static}}
+
+.lesson-video-content{display:grid;justify-items:start;gap:12px}
+.lesson-video-content .video{width:100%;margin:0}
+.lesson-video-guide{line-height:1.5;max-width:680px}
+.lesson-video-guide p{margin:4px 0 0;overflow-wrap:anywhere}
+.lesson-video-editor{margin-top:16px}
+.lesson-video-editor summary{cursor:pointer;width:fit-content;font-weight:650}
+.lesson-video-editor fieldset{margin:0;padding:0;border:0;min-width:0;max-width:680px}
+.lesson-video-editor label{display:grid;gap:5px;color:inherit}
+.lesson-video-editor input,.lesson-video-editor textarea{width:100%;min-width:0;border:1px solid #cbd8e8;border-radius:8px;padding:10px 12px;background:#fff;color:#18243a;font:inherit}
+.lesson-video-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lesson-video-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#lesson-practice{scroll-margin-top:20px}
+@media(max-width:460px){.lesson-video-times{grid-template-columns:1fr;gap:0}}
