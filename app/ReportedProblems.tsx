@@ -4,6 +4,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 import MathText from "./MathText";
+import {lessonVideo} from "./media-urls";
 import {fetchProblemReports,fetchReportHistory,filterReports,saveReportDecision,latestTutorNote,reportCategories,reportStatuses,type ProblemReport,type ReportHistory,type ReportStatus,type ReportAction} from "./problem-reports";
 
 const date=(value:string)=>new Date(value).toLocaleString("en-AU",{dateStyle:"medium",timeStyle:"short"});
@@ -50,6 +51,7 @@ export function Ticket({client,report,onOpen,onSaved}:{client:SupabaseClient;rep
   <div className="report-ticket-heading"><h2>{reportCategories[report.category]}</h2><span className={`report-status report-status-${report.status}`}>{reportStatuses[report.status]}</span></div>
   <p className="report-description">{report.description}</p>
   <dl className="report-context"><div><dt>Student</dt><dd>{report.context.student_name||"Former student"}</dd></div><div><dt>Submitted</dt><dd>{date(report.created_at)}</dd></div><div><dt>Course</dt><dd>{report.context.course_title||"Former course"}</dd></div><div><dt>Lesson</dt><dd>{report.context.lesson_title||"Former lesson"}</dd></div></dl>
+  {report.context.video_url&&<ReportedVideo url={report.context.video_url}/>}
   {report.context.question_prompt&&<div className="report-question"><strong>Reported question</strong><MathText text={report.context.question_prompt}/></div>}
   <div className="report-actions">{report.lesson_id&&<Button variant="outline" onClick={onOpen}>Open {report.question_id?"question":"lesson"}</Button>}<small>Ticket {report.id.slice(0,8)}</small></div>
   {savedNote&&<div className="report-saved-note"><strong>Most recent saved internal tutor note</strong><p className="report-description">{savedNote.internal_note}</p><small>{savedNote.actor_name} · {date(savedNote.created_at)} · {reportStatuses[savedNote.to_status]}</small></div>}
@@ -64,4 +66,14 @@ export function Ticket({client,report,onOpen,onSaved}:{client:SupabaseClient;rep
    {history&&<ol>{history.map(event=><li key={event.id}><strong>{event.from_status?`${reportStatuses[event.from_status]} → ${reportStatuses[event.to_status]}`:"Report submitted"}</strong><span>{event.actor_name} · {date(event.created_at)}</span>{event.internal_note&&<p className="report-description">{event.internal_note}</p>}</li>)}</ol>}
   </details>
  </article>;
+}
+
+
+function ReportedVideo({url}:{url:string}){
+ const source=lessonVideo(url);
+ if(!source)return null;
+ const href=source.platform==="youtube"
+  ? `https://www.youtube.com/watch?v=${source.id}${source.start?`&t=${source.start}`:""}`
+  : `https://vimeo.com/${source.id}`;
+ return <a href={href} target="_blank" rel="noreferrer">Open reported video</a>;
 }

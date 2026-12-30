@@ -101,3 +101,19 @@ test('migration and integration retain authority boundaries and keep writes sepa
  assert(page.includes('key={`${userId}:${lesson.id}`}'));assert(page.includes('key={`${userId}:${q.id}`}'));assert(page.includes('page==="Reported Problems"&&isTutor&&db'));
  const returns=sql.match(/return to_jsonb\([^)]*\)/g);assert.equal(returns.length,4);assert(returns.every(text=>!text.includes('event')),'Private notes must never be returned by student RPC');
 });
+
+test('video reporting lists only the six video reasons and accepts optional details',async()=>{
+ const Form=load('app/ReportProblemButton.tsx').default;
+ const html=renderToStaticMarkup(React.createElement(Form,{client:{},lessonId:'lesson',contextLabel:'1A Integer operations',video:true}));
+ for(const reason of Object.values(api.videoReportCategories))assert(html.includes(reason));
+ assert(!html.includes('Incorrect answer'));
+ assert(html.includes('Add details (optional)'));
+ const calls=[];
+ const client={rpc:async(name,args)=>{calls.push([name,args]);return {data:report,error:null}}};
+ await api.submitProblemReport(client,{id:'video-report',lessonId:'lesson',questionId:null,category:'video_loading',description:' '});
+ assert.equal(calls[0][0],'submit_problem_report');
+ assert.equal(calls[0][1].p_question_id,null);
+ assert.equal(calls[0][1].p_category,'video_loading');
+ assert.equal(calls[0][1].p_description,'');
+ assert(api.validateReport('formatting',' '));
+});
