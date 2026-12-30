@@ -11,7 +11,7 @@ export type {Activity,Flow} from "./lesson-template";
 export type LessonContent={id:string;title:string;objective:string;notes:string;worked_example:string;video_url:string|null;lesson_flow?:Flow|null;notes_image_path?:string|null;notes_image_alt?:string;example_image_path?:string|null;example_image_alt?:string};
 export type ImageEdit={file:File|null;alt:string;remove:boolean};
 
-function VideoSlot({lesson,video,canEdit,onSave,practiceLabel}:{lesson:LessonContent;video:string|null;canEdit:boolean;onSave?:(url:string|null)=>Promise<boolean>;practiceLabel:string}){
+function VideoSlot({lesson,video,canEdit,onSave,practiceLabel,videoReport}:{lesson:LessonContent;video:string|null;canEdit:boolean;onSave?:(url:string|null)=>Promise<boolean>;practiceLabel:string;videoReport?:React.ReactNode}){
  const saved=lessonVideo(lesson.video_url||"");
  const [url,setUrl]=useState(saved?.link??lesson.video_url??"");
  const [start,setStart]=useState(saved?.start==null?"":formatVideoTime(saved.start));
@@ -77,13 +77,13 @@ function VideoSlot({lesson,video,canEdit,onSave,practiceLabel}:{lesson:LessonCon
     {saved?.note&&<p>{saved.note}</p>}
    </div>}
    <div className="video"><iframe src={video} title={`${lesson.title} video`} allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/></div>
-   <Button asChild variant="outline"><a href="#lesson-practice" onClick={event=>{
+   <div className="lesson-video-actions"><Button asChild variant="outline"><a href="#lesson-practice" onClick={event=>{
     const practice=document.getElementById("lesson-practice");
     if(!practice)return;
     event.preventDefault();
     practice.focus({preventScroll:true});
     practice.scrollIntoView();
-   }}>{practiceLabel}</a></Button>
+   }}>{practiceLabel}</a></Button>{videoReport}</div>
   </div>:<div className="video-slot-empty"><Play size={19}/><span>{canEdit?"Add a lesson video.":"Your tutor will add a video explanation here."}</span></div>}
   {canEdit&&<details className="lesson-video-editor" open={!video||undefined}>
    <summary>{video?"Edit video and watch window":"Add video"}</summary>
@@ -115,7 +115,7 @@ function Reveal({label,activity,tip}:{label:string;activity?:Activity;tip:string
  return <section className="learning-card activity-card"><span className="eyebrow">{label}</span><h2><MathText text={activity.prompt}/></h2><p className="learning-hint">{tip}</p><Button variant="outline" onClick={()=>setShown(!shown)} aria-expanded={shown}>{shown?"Hide explanation":"Show explanation"}</Button>{shown&&<div className="activity-solution"><strong>Explanation</strong><p><MathText text={activity.solution||"Your tutor will add an explanation."}/></p></div>}</section>
 }
 
-export function LessonFlow({lesson,video,practice,resources,notesImage,exampleImage,canEditVideo=false,onSaveVideo,answeredCount=0,questionCount=0,homework=false,commonMistakesAfterPractice=false}:{lesson:LessonContent;video:string|null;practice:React.ReactNode;resources:React.ReactNode;notesImage?:React.ReactNode;exampleImage?:React.ReactNode;canEditVideo?:boolean;onSaveVideo?:(url:string|null)=>Promise<boolean>;answeredCount?:number;questionCount?:number;homework?:boolean;commonMistakesAfterPractice?:boolean}){
+export function LessonFlow({lesson,video,practice,resources,notesImage,exampleImage,canEditVideo=false,onSaveVideo,answeredCount=0,questionCount=0,homework=false,commonMistakesAfterPractice=false,videoReport}:{lesson:LessonContent;video:string|null;practice:React.ReactNode;resources:React.ReactNode;notesImage?:React.ReactNode;exampleImage?:React.ReactNode;canEditVideo?:boolean;onSaveVideo?:(url:string|null)=>Promise<boolean>;answeredCount?:number;questionCount?:number;homework?:boolean;commonMistakesAfterPractice?:boolean;videoReport?:React.ReactNode}){
  const flow=lesson.lesson_flow||{};
  const structured=flow.template?.version===1&&flow.template.enabled!==false;
  const commonMistakes=flow.common_mistakes;
@@ -123,7 +123,7 @@ export function LessonFlow({lesson,video,practice,resources,notesImage,exampleIm
  const reviewActivity=(key:"recall"|"application"|"review")=>flow.template?.common_mistakes_source===key?undefined:flow[key];
  return <div key={lesson.id} className="learning-path">
   <div className="learning-intro"><span className="eyebrow">LEARNING GOAL</span><p><MathText text={lesson.objective||"Understand and practise this lesson's key idea."}/></p><div className="learning-route">Watch the explanation <span>→</span> Answer the questions <span>→</span> Review your answers</div></div>
-  <VideoSlot key={JSON.stringify([lesson.id,lesson.video_url])} lesson={lesson} video={video} canEdit={canEditVideo} onSave={onSaveVideo} practiceLabel={structured&&!homework?"Start core questions":"Go to practice"}/>
+  <VideoSlot key={JSON.stringify([lesson.id,lesson.video_url])} lesson={lesson} video={video} canEdit={canEditVideo} onSave={onSaveVideo} videoReport={videoReport} practiceLabel={structured&&!homework?"Start core questions":"Go to practice"}/>
   <section id="lesson-practice" tabIndex={-1} className="learning-card practice-set"><span className="eyebrow">PRACTICE QUESTIONS</span><h2>Now try it yourself</h2><p className="learning-hint">{homework?"Answer the required questions below. You can use this lesson’s explanations and examples as you work.":structured?"Answer all eight core questions to complete the lesson. Use the video if helpful. Suggested practice is optional.":"Work out each answer before submitting. You will see an explanation after you answer."}</p>
    {(lesson.notes||lesson.worked_example||notesImage||exampleImage||(guidedVisible&&flow.guided?.prompt))&&<details className="practice-support" open={!video||undefined}><summary>Need help? Review the key ideas and worked example</summary><div className="practice-support-content">{(lesson.notes||notesImage)&&<div><h3><BookOpen size={18}/> Key ideas</h3>{lesson.notes&&<p className="lesson-text"><MathText text={lesson.notes}/></p>}{notesImage}</div>}{(lesson.worked_example||exampleImage)&&<div id={structured?"lesson-worked-example":undefined} tabIndex={structured?-1:undefined}><h3>Worked example</h3>{lesson.worked_example&&<p className="lesson-text"><MathText text={lesson.worked_example}/></p>}{exampleImage}</div>}{guidedVisible&&flow.guided?.prompt&&<Reveal label="YOUR TURN" activity={flow.guided} tip="Work through the steps yourself before revealing the explanation."/>}</div></details>}
    {!commonMistakesAfterPractice&&(commonMistakes?.prompt||commonMistakes?.solution)&&<details className="practice-support common-mistakes"><summary>Common mistakes</summary><div className="practice-support-content">{commonMistakes.prompt&&!/^common mistakes\s*$/i.test(commonMistakes.prompt.trim())&&<p className="lesson-text"><MathText text={commonMistakes.prompt}/></p>}{commonMistakes.solution&&<p className="lesson-text"><MathText text={commonMistakes.solution}/></p>}</div></details>}
