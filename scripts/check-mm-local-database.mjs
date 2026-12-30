@@ -59,6 +59,7 @@ async function start() {
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const ids = { student: 'e1111111-1111-4111-8111-000000000001', other: 'e1111111-1111-4111-8111-000000000002', tutor: 'e1111111-1111-4111-8111-000000000003', outside: 'e1111111-1111-4111-8111-000000000004' };
 const course = 'a1111111-1111-4111-8111-111111111111', otherCourse = 'a1111111-1111-4111-8111-111111111112';
+const lessonResourceMigration = 'supabase/migrations/20261230001500_lesson_resource_paths.sql';
 const question = 'd1111111-1111-4111-8111-000000000001', otherQuestion = 'd1111111-1111-4111-8111-000000000010';
 const lesson = 'c1111111-1111-4111-8111-111111111111';
 function actor(role, id, statement) { return `BEGIN; SET LOCAL ROLE ${role}; SET LOCAL request.jwt.claim.sub='${id || ''}'; ${statement}; ROLLBACK;`; }
@@ -124,6 +125,31 @@ function boundaries(name, phase, expectedConflict) {
     assert.equal(value(name, 'authenticated', ids.tutor, 'SELECT count(*) FROM public.courses'), '2');
     assert.equal(value(name, 'authenticated', ids.tutor, `UPDATE public.lessons SET objective='Synthetic tutor edit' WHERE id='${lesson}' RETURNING objective`), 'Synthetic tutor edit');
     pass(phase + ':tutor', 'Tutor can view both courses and edit; transaction rolled back');
+}
+
+function lessonResourceAccess(name) {
+    const bucket = "bucket_id='lesson-resources'";
+    const readable = `SELECT name FROM storage.objects WHERE ${bucket} ORDER BY name`;
+    const malformed = 'legacy.pdf';
+    const expected = lesson + '/synthetic.pdf';
+    sql(name, `INSERT INTO storage.objects(bucket_id,name) VALUES('lesson-resources','${malformed}');`);
+    const before = baseline(name);
+    const legacyRead = sql(name, actor('authenticated', ids.student, readable), false);
+    assert.notEqual(legacyRead.status, 0);
+    assert.match(legacyRead.stderr, /22P02/);
+    sql(name, read(lessonResourceMigration));
+    assert.deepEqual(baseline(name), before);
+    assert.equal(value(name, 'authenticated', ids.student, readable), expected);
+    assert.equal(value(name, 'authenticated', ids.other, readable), '');
+    assert.equal(value(name, 'authenticated', ids.outside, readable), '');
+    assert.equal(value(name, 'anon', '', readable), '');
+    assert.equal(value(name, 'authenticated', ids.tutor, readable), expected);
+    assert.equal(sql(name, "SELECT public FROM storage.buckets WHERE id='lesson-resources'").stdout.trim(), 'f');
+    const upload = path => `INSERT INTO storage.objects(bucket_id,name) VALUES('lesson-resources','${path}')`;
+    denied(name, 'authenticated', ids.student, upload(lesson + '/student.pdf'));
+    denied(name, 'authenticated', ids.tutor, upload('bad-folder/upload.pdf'));
+    assert.equal(value(name, 'authenticated', ids.tutor, upload(lesson + '/tutor.pdf') + ' RETURNING name'), lesson + '/tutor.pdf');
+    pass('lesson-resource-access', 'Existing PDF readable by an enrolled student and tutor. Other-course, unenrolled and anonymous accounts are denied. A malformed name no longer aborts reads, and upload remains tutor-only.');
 }
 
 function graphChoiceGrading(name) {
@@ -453,6 +479,7 @@ try {
     assert.deepEqual(baseline(source), beforeVerifiedProgress);
     verifiedProgress(source);
     graphChoiceGrading(source);
+    lessonResourceAccess(source);
     checks.push({ id: 'synthetic-manifest', status: 'passing', detail: manifest });
 } catch (e) { failure = String(e.stack || e); checks.push({ id: 'exercise', status: 'failing', detail: failure }); }
 finally {
@@ -463,7 +490,7 @@ finally {
 }
 const report = { format:1,kind:'local-synthetic-database-rehearsal',observed_at:new Date().toISOString(),image,
     repository_head:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
-    inputs_sha256:Object.fromEntries(['scripts/check-mm-local-database.mjs','supabase/preview/bootstrap.sql','supabase/preview/seed-synthetic.sql','docs/mm-launch/review-conflicts.forward.sql','docs/mm-launch/review-conflicts.rollback.sql','docs/mm-launch/owner-content.forward.sql','docs/mm-launch/owner-content.rollback.sql','docs/mm-launch/security-privileges.forward.sql','docs/mm-launch/security-privileges.rollback.sql'].map(f=>[f,sha(read(f))])),
+    inputs_sha256:Object.fromEntries(['scripts/check-mm-local-database.mjs','supabase/preview/bootstrap.sql','supabase/preview/seed-synthetic.sql','docs/mm-launch/review-conflicts.forward.sql','docs/mm-launch/review-conflicts.rollback.sql','docs/mm-launch/owner-content.forward.sql','docs/mm-launch/owner-content.rollback.sql','docs/mm-launch/security-privileges.forward.sql','docs/mm-launch/security-privileges.rollback.sql',lessonResourceMigration].map(f=>[f,sha(read(f))])),
     ready:!failure,summary:{passing:checks.filter(x=>x.status==='passing').length,failing:checks.filter(x=>x.status==='failing').length},checks,
     production_access:false,hosted_preview_access:false,emails_sent:0,cleanup:checks.some(c=>c.id==='cleanup')?'Container cleanup failed; see failing checks. Temporary synthetic byte files removed.':'Run-created containers and volumes removed; temporary synthetic byte files removed',
     limitations:['Synthetic Auth/Storage schema stubs; no live Auth/Storage service or actual email/login/file rendering tested.','Raw local pg_dump is deliberately not the Supabase CLI production backup procedure.','No real data/secret export, managed-project restore or production backup verified.','No physical-device/time/quota acceptance implied.'] };
