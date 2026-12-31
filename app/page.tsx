@@ -13,9 +13,8 @@ const StudentAvatarChooser=lazy(()=>import("./StudentAvatarChooser"));
 const PasswordRecovery=lazy(()=>import("./PasswordRecovery"));
 const recoveryEntry=typeof window!=="undefined"?readRecoveryEntry(window.location):{requested:false,linkError:false};
 const authCallbackError=typeof window!=="undefined"?readAuthCallbackError(window.location):"";
-const recoveryStorageKey=`notation-password-recovery:${url||"unconfigured"}`;
+const recoveryStorageKey=`notation-password-recovery:${url}`;
 
-const configured=!!url&&!!key;
 const workspaceLoading = <div className="auth"><div className="brand"><BrandLogo/></div>
  <div className="auth-card"><SkeletonScreen label="Opening your workspace…" layout="compact" heading/></div>
 </div>;
@@ -26,7 +25,7 @@ export default function Home(){
  const [restoring,setRestoring]=useState(false);
  async function openAuth(){
   const {db}=await import("./backend-client");
-  if(db)setClient(db);
+  setClient(db);
   return db;
  }
  const [session,setSession]=useState<Session|null>(null);
@@ -35,7 +34,6 @@ export default function Home(){
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[signup,setSignup]=useState(false),[signupName,setSignupName]=useState(""),[signupYear,setSignupYear]=useState(""),[signupAvatar,setSignupAvatar]=useState("book"),[message,setMessage]=useState("");
  const [recoveryMode,setRecoveryMode]=useState<"request"|"reset"|null>(null),[recoveryEventKey,setRecoveryEventKey]=useState<string|null>(null);
  useEffect(()=>{
-  if(!configured)return;
   if(authCallbackError){
    setMessage(authCallbackError);
    const clean=new URL(window.location.href);
@@ -88,15 +86,15 @@ export default function Home(){
   finally{setBusy(false)}
  }
  if(client&&recoveryMode)return <Suspense fallback={<div className="auth"><p role="status">Opening account recovery…</p></div>}><div className="auth"><div className="brand"><BrandLogo/></div><PasswordRecovery client={client} backendUrl={url!} publicKey={key!} mode={recoveryMode} entry={recoveryEntry} eventKey={recoveryEventKey} actorKey={recoveryIdentity(session)} storageKey={recoveryStorageKey} initialEmail={email} onRequestNew={()=>{setRecoveryEventKey(null);setRecoveryMode("request");history.replaceState(null,"",window.location.pathname)}} onClose={notice=>{try{sessionStorage.removeItem(recoveryStorageKey)}catch{}recoveryEntry.token=undefined;setRecoveryEventKey(null);setRecoveryMode(null);setSignup(false);setPassword("");setMessage(notice||"");const current=new URL(window.location.href);current.searchParams.delete("auth");current.hash="";history.replaceState(null,"",current.pathname+current.search)}}/></div></Suspense>;
- if(configured&&!session&&!restoring&&!recoveryMode)return <div className="auth"><div className="brand"><BrandLogo/></div><form className="auth-card" onSubmit={signIn} onFocus={()=>{if(!client)void openAuth().catch(()=>{})}}><span className="eyebrow">WELCOME</span><h1>{signup?"Create an account":"Sign in to learn"}</h1><p>Lessons, practice and progress in one place.</p>{signup&&<><label>Full name<input value={signupName} onChange={e=>setSignupName(e.target.value)} required autoComplete="name"/></label><label>Year level<select value={signupYear} onChange={e=>setSignupYear(e.target.value)} required><option value="">Choose year level</option>{[7,8,9,10,11,12].map(year=><option key={year}>Year {year}</option>)}</select></label><Suspense fallback={<p role="status">Loading avatars…</p>}><StudentAvatarChooser value={signupAvatar} onChange={setSignupAvatar}/></Suspense></>}<label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" required minLength={6} value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="auth-action" type="submit" disabled={busy}>{busy?"Please wait…":signup?"Create account":"Sign in"}</button>{!signup&&<button type="button" className="text-button" onClick={()=>{setMessage("");void openAuth().then(()=>setRecoveryMode("request"),()=>setMessage("Account recovery could not be loaded. Try again."))}}>Forgot password?</button>}<button type="button" className="text-button" onClick={()=>setSignup(!signup)}>{signup?"Already have an account? Sign in":"New here? Create an account"}</button>{message&&<p role="alert" className="notice">{message}</p>}</form></div>;
- if(configured&&(restoring||!session||identity?.id!==userId))return workspaceLoading;
- if(configured&&session&&identity?.error)return <div className="auth"><div className="auth-card">
+ if(!session&&!restoring&&!recoveryMode)return <div className="auth"><div className="brand"><BrandLogo/></div><form className="auth-card" onSubmit={signIn} onFocus={()=>{if(!client)void openAuth().catch(()=>{})}}><span className="eyebrow">WELCOME</span><h1>{signup?"Create an account":"Sign in to learn"}</h1><p>Lessons, practice and progress in one place.</p>{signup&&<><label>Full name<input value={signupName} onChange={e=>setSignupName(e.target.value)} required autoComplete="name"/></label><label>Year level<select value={signupYear} onChange={e=>setSignupYear(e.target.value)} required><option value="">Choose year level</option>{[7,8,9,10,11,12].map(year=><option key={year}>Year {year}</option>)}</select></label><Suspense fallback={<p role="status">Loading avatars…</p>}><StudentAvatarChooser value={signupAvatar} onChange={setSignupAvatar}/></Suspense></>}<label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" required minLength={6} value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="auth-action" type="submit" disabled={busy}>{busy?"Please wait…":signup?"Create account":"Sign in"}</button>{!signup&&<button type="button" className="text-button" onClick={()=>{setMessage("");void openAuth().then(()=>setRecoveryMode("request"),()=>setMessage("Account recovery could not be loaded. Try again."))}}>Forgot password?</button>}<button type="button" className="text-button" onClick={()=>setSignup(!signup)}>{signup?"Already have an account? Sign in":"New here? Create an account"}</button>{message&&<p role="alert" className="notice">{message}</p>}</form></div>;
+ if(restoring||!session||identity?.id!==userId)return workspaceLoading;
+ if(identity?.error)return <div className="auth"><div className="auth-card">
   <p role="alert">Your account could not be loaded.</p>
   <button className="auth-action" onClick={()=>{setIdentity(undefined);setIdentityRevision(value=>value+1)}}>Try again</button>
   <button className="auth-action auth-secondary" onClick={()=>void client?.auth.signOut()}>Sign out</button>
  </div></div>;
  const Workspace=identity?.profile?.role==="tutor"?TutorWorkspace:StudentWorkspace;
  return <Suspense fallback={workspaceLoading}>
-  <Workspace key={userId??"preview"} session={session} profile={identity?.profile}/>
+  <Workspace key={userId} session={session} profile={identity?.profile}/>
  </Suspense>;
 }
