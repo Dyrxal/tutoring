@@ -16,6 +16,7 @@ export function groupRows<T>(rows:T[],key:(row:T)=>string){
  return groups;
 }
 
+/** Build a new query for each page: a reused Supabase query keeps adding its filters to the URL. */
 type RangeQuery=(from:number,to:number)=>PromiseLike<{data:unknown[]|null;error:{message:string}|null}>;
 export async function listRows<T>(query:RangeQuery){
  const rows:T[]=[];
@@ -29,8 +30,10 @@ export async function listRows<T>(query:RangeQuery){
 
 export async function questionIndex(client:SupabaseClient,lessonIds?:string[]){
  return idsInBatches(lessonIds,ids=>{
-  const query=client.from("questions").select("id,lesson_id,position");
-  return listRows<QuestionIndexRow>((from,to)=>(ids?query.in("lesson_id",ids):query).order("position").order("id").range(from,to));
+  return listRows<QuestionIndexRow>((from,to)=>{
+   const query=client.from("questions").select("id,lesson_id,position");
+   return (ids?query.in("lesson_id",ids):query).order("position").order("id").range(from,to);
+  });
  });
 }
 
@@ -44,25 +47,24 @@ export async function idsInBatches<T>(ids:string[]|undefined,fetch:(ids?:string[
 
 export function focusedAttempts(client:SupabaseClient,lessonIds:string[],studentId?:string){
  return idsInBatches(lessonIds,ids=>{
-  const query=client.from("practice_attempts").select("student_id,question_id,attempt_context,questions!inner()").in("questions.lesson_id",ids!);
-  return listRows<TaskAttempt>((from,to)=>(studentId?query.eq("student_id",studentId):query)
-   .or("attempt_context.eq.lesson,attempt_context.is.null").order("id").range(from,to));
+  return listRows<TaskAttempt>((from,to)=>{
+   const query=client.from("practice_attempts").select("student_id,question_id,attempt_context,questions!inner()").in("questions.lesson_id",ids!);
+   return (studentId?query.eq("student_id",studentId):query).or("attempt_context.eq.lesson,attempt_context.is.null").order("id").range(from,to);
+  });
  });
 }
 
 const answerFields="id,student_id,question_id,attempt_context,attempted_at,selected_index,response_text,is_correct";
 export function lessonPracticeAttempts(client:SupabaseClient,lessonId:string,studentId:string){
- const query=client.from("practice_attempts").select(`${answerFields},questions!inner()`)
-  .eq("student_id",studentId).eq("questions.lesson_id",lessonId);
- return listRows<ReviewAttempt>((from,to)=>query.or("attempt_context.eq.lesson,attempt_context.is.null")
+ return listRows<ReviewAttempt>((from,to)=>client.from("practice_attempts").select(`${answerFields},questions!inner()`)
+  .eq("student_id",studentId).eq("questions.lesson_id",lessonId).or("attempt_context.eq.lesson,attempt_context.is.null")
   .order("attempted_at").order("id").range(from,to));
 }
 
 export function selectedPracticeAttempts(client:SupabaseClient,ids:string[],studentId:string){
- return idsInBatches(ids,questionIds=>{
-  const query=client.from("practice_attempts").select(answerFields).eq("student_id",studentId).in("question_id",questionIds!);
-  return listRows<ReviewAttempt>((from,to)=>query.or("attempt_context.eq.lesson,attempt_context.is.null").order("attempted_at").order("id").range(from,to));
- });
+ return idsInBatches(ids,questionIds=>listRows<ReviewAttempt>((from,to)=>client.from("practice_attempts").select(answerFields)
+  .eq("student_id",studentId).in("question_id",questionIds!).or("attempt_context.eq.lesson,attempt_context.is.null")
+  .order("attempted_at").order("id").range(from,to)));
 }
 
 export function activeTutorTasks(client:SupabaseClient){
@@ -85,10 +87,12 @@ export async function setMyStudent(client:SupabaseClient,tutorId:string,studentI
 
 export function lessonProgress(client:SupabaseClient,studentId?:string,lessonIds?:string[]){
  return idsInBatches(lessonIds,ids=>{
-  let query=client.from("lesson_progress").select("student_id,lesson_id,completed_at,last_accessed_at");
-  if(studentId)query=query.eq("student_id",studentId);
-  if(ids)query=query.in("lesson_id",ids);
-  return listRows<ProgressRow>((from,to)=>query.order("lesson_id").order("student_id").range(from,to));
+  return listRows<ProgressRow>((from,to)=>{
+   let query=client.from("lesson_progress").select("student_id,lesson_id,completed_at,last_accessed_at");
+   if(studentId)query=query.eq("student_id",studentId);
+   if(ids)query=query.in("lesson_id",ids);
+   return query.order("lesson_id").order("student_id").range(from,to);
+  });
  });
 }
 

@@ -15,6 +15,7 @@ function load(file){
  vm.runInNewContext(output,{exports,require:name=>{
   if(name==='@/components/ui/button')return {Button:({variant,...props})=>React.createElement('button',props)};
   if(name==='./MathText')return {__esModule:true,default:({text})=>React.createElement('span',null,text),MathHelp:()=>null,MathTools:()=>null};
+  if(name.endsWith('.json'))return {default:JSON.parse(fs.readFileSync(path.resolve(path.dirname(file),name),'utf8'))};
   if(name.startsWith('.')){const base=path.resolve(path.dirname(file),name);return load(fs.existsSync(base+'.ts')?base+'.ts':base+'.tsx')}
   return require(name);
  }});cache.set(file,exports);return exports;
@@ -24,9 +25,11 @@ const {lesson1AId}=load('app/lesson1a-support.ts');
 const {pilot1AQuestions}=load('app/year9-1a-practice.ts');
 const {savePracticeAttempt}=load('app/save-practice-attempt.ts');
 const page=fs.readFileSync('app/Workspace.tsx','utf8');
-const {chapter1TemplateRollout,chapter1TemplateSections}=load('app/chapter1-template-rollout.ts');
-const {year9TemplateRollout,year9TemplateSections}=load('app/year9-template-rollout.ts');
-const {year10TemplateRollout,year10TemplateSections}=load('app/year10-template-rollout.ts');
+const {chapter1TemplateSections,year9TemplateSections,year10TemplateSections}=load('app/lesson-sections.ts');
+const {templateRollout}=load('app/chapter1-template-rollout.ts');
+const {year9TemplateRollout}=load('app/year9-template-rollout.ts');
+const {year10TemplateRollout}=load('app/year10-template-rollout.ts');
+const chapter1TemplateRollout=courses=>templateRollout(courses,JSON.parse(fs.readFileSync('app/lesson-fingerprints-year9.json','utf8')).slice(0,chapter1TemplateSections.length),'chapter');
 
 // Imported common-mistakes defaults may produce a flow for a skipped lesson.
 // The contract is that they cannot enable the structured layout or mutate content.
@@ -329,4 +332,12 @@ test('the older-course guard reads current enrolments, progress and attempts and
  }
  assert.equal(await hasCourseActivity(clientFor(null),'old-course'),false);
  await assert.rejects(hasCourseActivity(clientFor('failed'),'old-course'),/Read failed/);
+});
+
+test('shipped lesson fingerprints match the question banks and keep questions out of the browser',async()=>{
+ const {lessonFingerprints,serialise}=await import('./build-lesson-fingerprints.mjs');
+ for(const [file,value] of Object.entries(await lessonFingerprints()))
+  assert.equal(fs.readFileSync(file,'utf8'),serialise(value),`${file} is out of date. Run: pnpm lesson-fingerprints`);
+ for(const file of fs.readdirSync('app').filter(name=>/\.tsx?$/.test(name)))
+  assert(!/from "\.\/lesson-sections"/.test(fs.readFileSync(`app/${file}`,'utf8')),`${file} would ship every question bank`);
 });

@@ -13,6 +13,7 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "deploy": "wrangler deploy",
     "preview:deploy": "wrangler preview",
+    "lesson-fingerprints": "node scripts/build-lesson-fingerprints.mjs",
     "test": "node --experimental-strip-types --test scripts/test-*.mjs",
     "test:config": "node --experimental-strip-types --test scripts/test-backend-config.mjs",
     "preflight": "node scripts/mm-preflight.mjs",
