@@ -502,7 +502,7 @@
   "student_note": "Watch the full video. Find the common factor in the numbers and variables. For example, 6a² + 9ab = 3a(2a + 3b).",
   "note_changed": true,
   "video_url": "https://www.youtube.com/watch?v=CVF2V5IQfXs#lms-note=Watch+the+full+video.+Find+the+common+factor+in+the+numbers+and+variables.+For+example%2C+6a%C2%B2+%2B+9ab+%3D+3a%282a+%2B+3b%29.",
-  "worked_example": "Factorise 10a²b − 15ab. The highest common factor is 5ab. Divide each term by it: 10a²b ÷ 5ab = 2a and 15ab ÷ 5ab = 3. So 10a²b − 15ab = 5ab(2a − 3). A bracket can also be the common factor: 3(y + 4) − x(y + 4) = (y + 4)(3 − x).",
+  "worked_example": "Factorise 12a²b − 18ab. The highest common factor is 6ab. Divide each term by it: 12a²b ÷ 6ab = 2a and 18ab ÷ 6ab = 3. So 12a²b − 18ab = 6ab(2a − 3). A bracket can also be the common factor: 3(y + 4) − x(y + 4) = (y + 4)(3 − x).",
   "append_to_example": null,
   "check": null
  },
@@ -541,7 +541,7 @@
   "student_note": "Watch the full video. Find two numbers with product c and sum b. For x² + 3x − 10, use 5 and −2.",
   "note_changed": true,
   "video_url": "https://www.youtube.com/watch?v=D8Pgq6yQ3NI#lms-note=Watch+the+full+video.+Find+two+numbers+with+product+c+and+sum+b.+For+x%C2%B2+%2B+3x+%E2%88%92+10%2C+use+5+and+%E2%88%922.",
-  "worked_example": "Factorise x² + 2x − 24. Find two numbers that multiply to −24 and add to 2: 6 and −4. So x² + 2x − 24 = (x + 6)(x − 4). Take out a common factor first if there is one: 2x² + 14x + 20 = 2(x² + 7x + 10) = 2(x + 2)(x + 5).",
+  "worked_example": "Factorise x² + 3x − 40. Find two numbers that multiply to −40 and add to 3: 8 and −5. So x² + 3x − 40 = (x + 8)(x − 5). Take out a common factor first if there is one: 2x² + 14x + 20 = 2(x² + 7x + 10) = 2(x + 2)(x + 5).",
   "append_to_example": null,
   "check": null
  },
@@ -811,10 +811,10 @@
   "start_seconds": null,
   "stop_seconds": null,
   "codex_window": "Full video (runtime unverified)",
-  "student_note": "Start with a table of values for y = x² − 4. Opposite x-values have the same y-value, and the turning point is (0, −4).",
+  "student_note": "Start with a table of values. Opposite x-values such as −2 and 2 give the same y-value in y = x² − 16, and the turning point is (0, −16).",
   "note_changed": true,
-  "video_url": "https://www.youtube.com/watch?v=leYhH_-3rVo#lms-note=Start+with+a+table+of+values+for+y+%3D+x%C2%B2+%E2%88%92+4.+Opposite+x-values+have+the+same+y-value%2C+and+the+turning+point+is+%280%2C+%E2%88%924%29.",
-  "worked_example": "For y = x² − 4, the x-values −3, −2, −1, 0, 1, 2, 3 give y-values 5, 0, −3, −4, −3, 0, 5. The values match on each side of x = 0, so that is the axis of symmetry. The minimum turning point is (0, −4) and the x-intercepts are −2 and 2. For y = 3 − x², the parabola opens downward and has a maximum at (0, 3).",
+  "video_url": "https://www.youtube.com/watch?v=leYhH_-3rVo#lms-note=Start+with+a+table+of+values.+Opposite+x-values+such+as+%E2%88%922+and+2+give+the+same+y-value+in+y+%3D+x%C2%B2+%E2%88%92+16%2C+and+the+turning+point+is+%280%2C+%E2%88%9216%29.",
+  "worked_example": "For y = x² − 16, the x-values −4, −2, 0, 2, 4 give y-values 0, −12, −16, −12, 0. The values match on each side of x = 0, so that is the axis of symmetry. The minimum turning point is (0, −16) and the x-intercepts are −4 and 4. For y = 3 − x², the parabola opens downward and has a maximum at (0, 3).",
   "append_to_example": null,
   "check": "Run time not confirmed. Check whether the whole video is needed."
  },
