@@ -1,10 +1,19 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 
-export const reportCategories={incorrect_answer:"Incorrect answer",unclear_wording:"Unclear wording",formatting:"Formatting",other:"Other"} as const;
+export const videoReportCategories={
+ video_start:"Start time is not relevant",
+ video_relevance:"Overall video is not relevant",
+ video_too_complex:"Video is too complex",
+ video_too_easy:"Video is too easy",
+ video_unclear:"Video is not clear",
+ video_loading:"Video is not loading",
+} as const;
+export const questionReportCategories={incorrect_answer:"Incorrect answer",unclear_wording:"Unclear wording",formatting:"Formatting",other:"Other"} as const;
+export const reportCategories={...questionReportCategories,...videoReportCategories};
 export const reportStatuses={new:"New",accepted:"Accepted",resolved:"Resolved",ignored:"Ignored"} as const;
 export type ReportCategory=keyof typeof reportCategories;
 export type ReportStatus=keyof typeof reportStatuses;
-export type ProblemReport={id:string;student_id:string|null;course_id:string|null;lesson_id:string|null;question_id:string|null;category:ReportCategory;description:string;status:ReportStatus;created_at:string;updated_at:string;context:{student_name?:string;course_title?:string;lesson_title?:string;question_prompt?:string|null}};
+export type ProblemReport={id:string;student_id:string|null;course_id:string|null;lesson_id:string|null;question_id:string|null;category:ReportCategory;description:string;status:ReportStatus;created_at:string;updated_at:string;context:{student_name?:string;course_title?:string;lesson_title?:string;question_prompt?:string|null;video_url?:string|null}};
 export type ReportHistory={id:string;report_id:string;actor_id:string|null;actor_name:string;from_status:ReportStatus|null;to_status:ReportStatus;internal_note:string;created_at:string};
 export type ReportSubmission={id:string;lessonId:string;questionId:string|null;category:ReportCategory;description:string};
 export type ReportAction={id:string;reportId:string;expectedStatus:ReportStatus;status:ReportStatus;note:string};
@@ -15,7 +24,7 @@ export function reportError(error:{code?:string;message?:string}|null,student=fa
 }
 export function validateReport(category:string,description:string){
  if(!Object.prototype.hasOwnProperty.call(reportCategories,category))return "Choose a category.";
- if(!description.trim())return "Describe the problem before submitting.";
+ if(!Object.hasOwn(videoReportCategories,category)&&!description.trim())return "Describe the problem before submitting.";
  if(description.trim().length>4000)return "Keep your description within 4000 characters.";
  return undefined;
 }

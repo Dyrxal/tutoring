@@ -141,7 +141,7 @@ test('existing hints link by question ID; edited questions lose defaults; common
  const html=renderToStaticMarkup(React.createElement(LessonFlow,{lesson:{...target,lesson_flow:flow},video:null,practice:null,resources:null}));
  assert.equal((html.match(/Existing warning in review/g)||[]).length,1);assert(html.includes('Existing guided exercise'));
  assert(html.indexOf('Need help?')<html.indexOf('Common mistakes'));assert(html.indexOf('Common mistakes')<html.indexOf('REVIEW AND EXTEND'));
- assert(html.includes('Watch the video, answer all eight core questions'));assert(html.includes('CHALLENGE QUESTION'));
+ assert(html.includes('Answer all eight core questions to complete the lesson. Use the video if helpful.'));assert(html.includes('CHALLENGE QUESTION'));
 });
 
 test('every rolled-out section starts at Q1, supports resuming and gates completion at 7/8',()=>{
