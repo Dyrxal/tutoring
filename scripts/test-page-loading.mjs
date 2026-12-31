@@ -61,6 +61,8 @@ test('saving inside a lesson refreshes that lesson, not every student and course
  const body=name=>{const start=page.indexOf(` async function ${name}(`);assert(start>0,name);return page.slice(start,page.indexOf('\n async function ',start+1))};
  for(const name of ['saveQuestion','uploadQuestionImage','removeQuestionImage','saveVideo','uploadResource'])assert(!/\bload\(/.test(body(name)),name);
  for(const name of ['saveVideo','uploadResource'])assert(body(name).includes('refreshLesson(l.id'),name);
+ assert(page.includes('if(openLessonId.current===id)setLessonRevision'),'a late save must not reload a different open lesson');
+ assert(page.includes('if(loadsRunning.current)void load(undefined,true)'),'a save must outlast a reload that started before it');
  // Creating a course enrols matching students in the database, so it still reloads everything.
  assert(body('addCourse').includes('await load()'));
 });
