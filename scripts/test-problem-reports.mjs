@@ -98,7 +98,7 @@ test('migration and integration retain authority boundaries and keep writes sepa
  assert(sql.includes('for update'));assert(sql.includes('ticket.status is distinct from p_expected_status'));assert(sql.includes('on conflict(id) do nothing'));assert(sql.includes('event.actor_id is distinct from actor'));assert(sql.includes("set search_path=''"));
  assert(!/\b(drop|truncate|delete)\s+(?:table|from)/i.test(sql));assert(!/update\s+public\.(questions|lessons|lesson_progress|practice_attempts)/i.test(sql));assert(!/create policy[^;]+for (insert|update|all)/i.test(sql));
  assert(form.indexOf('await submitProblemReport')<form.indexOf('setSuccess(true)'));assert(form.includes('if(inFlight.current||success)return'));assert(form.includes('submission.current||'));assert(form.includes('if(mounted.current)'));assert(dashboard.includes('action.current||'));assert(dashboard.includes('Internal tutor note'));assert(dashboard.includes("['new','Reopen']"));
- assert(page.includes('key={`${userId}:${lesson.id}`}'));assert(page.includes('key={`${userId}:${q.id}`}'));assert(page.includes('page==="Reported Problems"&&isTutor&&db'));
+ assert(page.includes('key={`${userId}:${lesson.id}`}'));assert(page.includes('key={`${userId}:${q.id}`}'));assert(page.includes('page==="Reported Problems"&&isTutor&&<ReportedProblems'));
  const returns=sql.match(/return to_jsonb\([^)]*\)/g);assert.equal(returns.length,4);assert(returns.every(text=>!text.includes('event')),'Private notes must never be returned by student RPC');
 });
 

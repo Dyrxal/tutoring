@@ -36,9 +36,12 @@ test('uncertain save retries reuse IDs, retain expected tutor and never return u
 });
 test('student and tutor summaries render distinct next tasks, empty shells and accessible controls',()=>{
  const render=(Component,props)=>renderToStaticMarkup(React.createElement(Component,props));const common={client:null,studentId:'s',courses,completed:['a'],lastLessonId:'a'};
- const student=render(ui.StudentNextTasks,{...common,onOpen:()=>{}});assert(student.includes('Your next task'));assert(student.includes('Subchapter b'));assert(!student.includes('Subchapter a'));assert(student.includes('updates automatically'));assert(!student.includes('Manage extra tasks'));
+ const loaded={error:'',loading:false,reload:async()=>{}},cards=(tasks,items,extra={})=>render(ui.StudentNextTasks,{tasks,items,onOpen:()=>{},onRetryProgress:()=>{},...extra});
+ const items=api.extraTaskItems([extra('t1','a'),extra('t2','b')],'s',courses,['a']),student=cards(loaded,items);assert(student.includes('Subchapter b'));assert(!student.includes('Subchapter a'));assert(!student.includes('Your next task'));assert(!student.includes('Manage extra tasks'));
+ assert(cards({...loaded,loading:true},[]).includes('Loading assigned tasks'));assert(cards(loaded,items,{progressReady:false}).includes('Loading assigned tasks'));
+ assert(cards({...loaded,error:'offline'},[]).includes('could not be loaded'));assert(cards(loaded,items,{progressReady:false,progressError:'offline'}).includes('could not be loaded'));
  const tutor=render(ui.TutorHomeworkWorkspace,{...common,tutorId:'t'});assert(tutor.includes('Assign homework'));assert(tutor.includes('Completed homework'));assert(tutor.includes('student-tasks-s'));
- const shell=render(ui.StudentNextTasks,{...common,courses:[{id:'shell',title:'Shell',modules:[]}],onOpen:()=>{}});assert(shell.includes('when your tutor adds questions'));assert(!shell.includes('completed all'));
+ assert(cards(loaded,[]).includes('No tasks assigned yet'));
 });
 test('migration and UI enforce tutor-only writes, enrolment, retry safety, account guards and preservation',()=>{
  const sql=fs.readFileSync('supabase/migrations/20261012_next_tasks.sql','utf8'),uiSource=fs.readFileSync('app/NextTasks.tsx','utf8'),page=fs.readFileSync('app/Workspace.tsx','utf8')+fs.readFileSync('app/StudentsSection.tsx','utf8');
@@ -46,11 +49,6 @@ test('migration and UI enforce tutor-only writes, enrolment, retry safety, accou
  assert(!/\b(delete from|drop table|truncate)\b/i.test(sql));assert(!/\b(insert into|update|delete from) public\.(questions|lessons|lesson_progress|practice_attempts|enrolments)\b/i.test(sql));assert(!/create policy[^;]+for (insert|update|all)/i.test(sql));assert(sql.includes('revoke all on public.student_lesson_tasks from public,anon,authenticated'));assert(sql.includes('grant select on public.student_lesson_tasks to authenticated'));
  assert(uiSource.includes('session?.user.id!==actorId'));assert(uiSource.includes('revision.current!==generation'));assert(uiSource.includes('pending.current??targetIds.map'));assert(uiSource.includes('pending.current=selection'));assert(uiSource.includes('lock.current=true'));assert(uiSource.indexOf('await addExtraTasks')<uiSource.indexOf('setRows(v=>mergeExtraTasks'));
  assert(page.includes('<StudentNextTasks key={userId}'));assert(page.includes('<StudentsSection key={userId}'));assert(page.includes('TutorHomeworkWorkspace key={student.id}'));assert(page.includes('enrolments.filter(row=>row.student_id===studentId)'));assert(page.includes('courses.filter(course=>ids.has(course.id))'));assert(page.includes('activity.filter(row=>row.completed_at)'));
-});
-
-test('dashboard assignment-only mode does not duplicate the existing automatic continue card',()=>{
- const html=renderToStaticMarkup(React.createElement(ui.StudentNextTasks,{client:null,studentId:'s',courses,completed:[],lastLessonId:null,showAutomatic:false,onOpen:()=>{}}));
- assert(!html.includes('Your next task'));assert(!html.includes('Subchapter a'));assert(!html.includes('Continue'));
 });
 
 test('assigned question requirements count this student’s lesson answers and keep optional work active',()=>{

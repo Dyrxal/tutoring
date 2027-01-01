@@ -3,7 +3,7 @@ import {lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {ChevronRight,Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {answeredLessonQuestions,availableHomeworkTopics,automaticNextTask,practiceTasks,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,updateHomeworkDeadline,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,assignmentDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
+import {answeredLessonQuestions,availableHomeworkTopics,extraTaskItems,fetchExtraTasks,addExtraTasks,removeExtraTask,editHomeworkAssignment,updateHomeworkDeadline,mergeExtraTasks,type HomeworkEdit,questionRequirement,requirementLabel,assignmentDeadline,type TaskAttempt,type QuestionScope,type TaskCourse,type LessonTask,type ExtraTask,type TaskSelection} from "./next-tasks";
 
 type Shared={client:SupabaseClient|null;studentId:string;courses:TaskCourse[];completed:string[];lastLessonId?:string|null;attempts?:TaskAttempt[];progressReady?:boolean;timezone?:string};
 const HomeworkReview=lazy(()=>import("./HomeworkReview"));
@@ -17,18 +17,13 @@ export function useExtraTasks(client:SupabaseClient|null,studentId:string,actorI
  return {rows,setRows,error,setError,loading,alive,revision,reload};
 }
 function TaskTitle({task}:{task:LessonTask}){return <div className="next-task-copy"><h3>{task.lesson.title}</h3><p>{task.course.title} · {task.chapter.title}</p></div>}
-export function StudentNextTasks({client,studentId,courses,completed,lastLessonId,onOpen,showAutomatic=true,attempts=[],progressReady=true,progressError="",onRetryProgress,timezone="Australia/Sydney",sharedTasks,assignmentItems,onHomeworkOpen,primaryTaskId}:Shared&{primaryTaskId?:string;assignmentItems?:ReturnType<typeof extraTaskItems>;sharedTasks?:ReturnType<typeof useExtraTasks>;onHomeworkOpen?:(task:LessonTask,id:string)=>void;showAutomatic?:boolean;progressError?:string;onRetryProgress?:()=>void;onOpen:(task:LessonTask)=>void}){
- const localTasks=useExtraTasks(sharedTasks?null:client,studentId,studentId);
- const {rows,error,loading,reload}=sharedTasks??localTasks;
- const automatic=showAutomatic?automaticNextTask(courses,completed,lastLessonId):undefined;
- const all=assignmentItems??extraTaskItems(rows,studentId,courses,completed,automatic?.lesson.id,answeredLessonQuestions(studentId,attempts));
- const extras=all.filter(item=>!item.completed&&(!showAutomatic||!item.isAutomatic));
- if(!showAutomatic)return <AssignedTasksCard primaryTaskId={primaryTaskId} items={extras} loading={loading||(!progressReady&&!progressError)} timezone={timezone} error={error||progressError} onRetry={error||!onRetryProgress?()=>void reload():onRetryProgress} onOpen={onOpen} onHomeworkOpen={onHomeworkOpen}/>;
- const automaticAssigned=all.some(item=>item.isAutomatic),hasPractice=!automatic&&practiceTasks(courses).length>0;
- return <section className="next-tasks"><h2>Your next task</h2>{automatic?<div className="next-task-primary"><div><span className="eyebrow">NEXT SUBCHAPTER{automaticAssigned?" · TUTOR ASSIGNED":""}</span><TaskTitle task={automatic}/><p className="muted">Work through the core questions, then complete the lesson. Your next task updates automatically.</p></div><Button onClick={()=>onOpen(automatic)}>Continue <ChevronRight size={17}/></Button></div>:<div className="empty">{hasPractice?"You’ve completed all available practice subchapters in your courses.":courses.length?"Practice tasks will appear when your tutor adds questions to a lesson.":"Choose your year level in Account to access your course and next task."}</div>}
-  {extras.length>0&&<div className="next-task-extras"><h3>Also assigned by your tutor <span className="muted">({extras.length})</span></h3><p className="muted">Work on these alongside your next subchapter. Completed tasks clear automatically.</p>{extras.map(({row,task})=><div className="next-task-row" key={row.id}><TaskTitle task={task}/><Button variant="outline" onClick={()=>onOpen(task)}>Open <ChevronRight size={16}/></Button></div>)}</div>}
-  {loading&&<p className="muted" role="status">Checking tutor-added tasks…</p>}{error&&<div><p className="muted" role="status">Extra tutor tasks could not be loaded. Your automatic next task is still available.</p><Button variant="outline" onClick={()=>void reload()}>Retry loading extra tasks</Button></div>}
- </section>;
+export function StudentNextTasks({tasks,items,onOpen,onHomeworkOpen,progressReady=true,progressError="",onRetryProgress,timezone="Australia/Sydney",primaryTaskId}:{
+ tasks:ReturnType<typeof useExtraTasks>;items:ReturnType<typeof extraTaskItems>;
+ progressReady?:boolean;progressError?:string;onRetryProgress:()=>void;timezone?:string;primaryTaskId?:string;
+ onOpen:(task:LessonTask)=>void;onHomeworkOpen?:(task:LessonTask,id:string)=>void;
+}){
+ const {error,loading,reload}=tasks;
+ return <AssignedTasksCard primaryTaskId={primaryTaskId} items={items.filter(item=>!item.completed)} loading={loading||(!progressReady&&!progressError)} timezone={timezone} error={error||progressError} onRetry={error?()=>void reload():onRetryProgress} onOpen={onOpen} onHomeworkOpen={onHomeworkOpen}/>;
 }
 
 function AssignedTasksCard({items,loading,error,onRetry,onOpen,onHomeworkOpen,timezone,primaryTaskId}:{
