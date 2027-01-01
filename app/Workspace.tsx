@@ -164,7 +164,9 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const sectionScope=sectionKey?JSON.stringify([sectionKey,layoutCourse?.id,catalogueVersion,sectionRevision]):"";
  const activeSection=sectionData?.scope===sectionScope?sectionData:undefined;
  const reviewCourses=sectionKey==="review"?activeSection?.courses??(db?[]:visible):[];
- const rolloutCourses=useMemo(()=>activeSection?.courses??(selection?.lesson?courses.map(course=>({...course,modules:course.modules.map(module=>({...module,lessons:module.lessons.map(item=>item.id===selection.lesson?.id?selection.lesson:item)}))})):courses),[activeSection,courses,selection]);
+ // Lesson layouts are matched by question prompts, which Progress does not load.
+ const promptCourses=sectionKey==="layout"||sectionKey==="review"?activeSection?.courses:undefined;
+ const rolloutCourses=useMemo(()=>promptCourses??(selection?.lesson?courses.map(course=>({...course,modules:course.modules.map(module=>({...module,lessons:module.lessons.map(item=>item.id===selection.lesson?.id?selection.lesson:item)}))})):courses),[promptCourses,courses,selection]);
  const year9Rollout=useMemo(()=>rollout9?.(rolloutCourses)??{courseId:undefined,flows:new Map(),reports:[]},[rolloutCourses,rollout9]);
  const year10Rollout=useMemo(()=>rollout10?.(rolloutCourses)??{courseId:undefined,flows:new Map(),reports:[],identificationIssue:undefined},[rolloutCourses,rollout10]);
  const flagCourseIds=new Set([year9Rollout.courseId,year10Rollout.courseId,...(selection?.flagCourseId?[selection.flagCourseId]:[])].filter(Boolean));

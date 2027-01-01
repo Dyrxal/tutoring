@@ -126,3 +126,9 @@ test('analytics indexes assigned lesson attempts while keeping review attempts a
  assert.equal(summary.missed[0].question.id,question.id);
  assert.equal(summary.missed[0].wrong,1);
 });
+
+test('Progress never matches lesson layouts against questions it loaded without prompts',()=>{
+ const page=fs.readFileSync('app/Workspace.tsx','utf8');
+ assert(page.includes('sectionKey==="layout"||sectionKey==="review"?activeSection?.courses:undefined'));
+ assert(!page.includes('useMemo(()=>activeSection?.courses'));
+});
