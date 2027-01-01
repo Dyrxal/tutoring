@@ -4,7 +4,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import {Button} from "@/components/ui/button";
 import MathText from "./MathText";
 import {isShortAnswer} from "./question-types";
-import {practicePrompt} from "./chapter1-template-rollout";
+import {practicePrompt} from "./lesson-template";
 import {useMistakeReviews} from "./use-mistake-reviews";
 import {reviewSummary,reviewDateLabel,contextLabel,saveReviewSettings,availableReviewEntries,reviewEntryQuestions,type ReviewEntry,type ReviewAttempt,type ReviewQuestion} from "./mistake-review";
 

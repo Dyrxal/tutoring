@@ -117,6 +117,10 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const [sectionRevision,setSectionRevision]=useState(0);
  const [sectionData,setSectionData]=useState<{scope:string;courses:Course[];attempts:ReviewAttempt[];progress:any[];error?:string}>();
  const loadRevision=useRef(0);
+ const peopleLoaded=useRef(false);
+ const loadsRunning=useRef(0);
+ const openLessonId=useRef<string|null>(null);
+ openLessonId.current=page==="Lesson"?lessonId:null;
  const userId=session.user.id,isTutor=initialRole==="tutor";
  const [homeworkId,setHomeworkId]=useState<string>();
  const homeworkEnabled=!isTutor;
@@ -164,7 +168,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  const year9Rollout=useMemo(()=>rollout9?.(rolloutCourses)??{courseId:undefined,flows:new Map(),reports:[]},[rolloutCourses,rollout9]);
  const year10Rollout=useMemo(()=>rollout10?.(rolloutCourses)??{courseId:undefined,flows:new Map(),reports:[],identificationIssue:undefined},[rolloutCourses,rollout10]);
  const flagCourseIds=new Set([year9Rollout.courseId,year10Rollout.courseId,...(selection?.flagCourseId?[selection.flagCourseId]:[])].filter(Boolean));
- const reviewEntries=useMemo(()=>reviewCourses.flatMap(course=>course.modules.flatMap(chapter=>chapter.lessons.filter(item=>item.questions.length>0).map(item=>({
+ const reviewEntries=useMemo(()=>reviewCourses.flatMap(course=>course.modules.flatMap(chapter=>chapter.lessons.filter(item=>item.questions.length||item.questionCount).map(item=>({
   courseId:course.id,courseTitle:course.title,chapterId:chapter.id,chapterTitle:chapter.title,
   lesson:{...item,lesson_flow:resolveLessonFlow({...item,lesson_flow:year9Rollout.flows.get(item.id)||year10Rollout.flows.get(item.id)||item.lesson_flow})}
  })))),[reviewCourses,year9Rollout,year10Rollout]);
@@ -274,17 +278,21 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  }
  function openHomework(task:LessonTask,id:string){void openLesson(task.course as Course,task.lesson as Lesson,id);window.scrollTo(0,0)}
  function backToHomework(){setPage("Dashboard");setHomeworkId(undefined);requestAnimationFrame(()=>document.getElementById("assigned-tasks-heading")?.scrollIntoView({block:"start"}))}
- async function load(profileOverride?:any){
+ /** Reload everything, or only courses and lessons once the people lists are already current. */
+ async function load(profileOverride?:any,catalogueOnly=false){
   if(activeStudentId.current!==userId)return;
   const client=db,requestedStudentId=userId,isTutorLoad=isTutor;
   const revision=++loadRevision.current;
   const isCurrent=()=>activeStudentId.current===requestedStudentId&&loadRevision.current===revision;
+  const keepPeople=catalogueOnly&&isTutorLoad&&peopleLoaded.current;
+  if(!keepPeople)peopleLoaded.current=false;
   setActivityLoadError("");
+  loadsRunning.current++;
   try{
-   const profilesRead=isTutorLoad?listRows<any>((from,to)=>client.from("profiles").select("*").order("id").range(from,to)):
+   const profilesRead=keepPeople?Promise.resolve([]):isTutorLoad?listRows<any>((from,to)=>client.from("profiles").select("*").order("id").range(from,to)):
     profileOverride!==undefined?Promise.resolve(profileOverride?[profileOverride]:[]):
     listRows<any>((from,to)=>client.from("profiles").select("*").eq("id",requestedStudentId).range(from,to));
-   const enrolmentsRead=listRows<any>((from,to)=>(isTutorLoad?client.from("enrolments").select("student_id,course_id"):client.from("enrolments").select("student_id,course_id").eq("student_id",requestedStudentId)).order("student_id").order("course_id").range(from,to));
+   const enrolmentsRead=keepPeople?Promise.resolve([]):listRows<any>((from,to)=>(isTutorLoad?client.from("enrolments").select("student_id,course_id"):client.from("enrolments").select("student_id,course_id").eq("student_id",requestedStudentId)).order("student_id").order("course_id").range(from,to));
    const progressRead=isTutorLoad?Promise.resolve([]):lessonProgress(client,requestedStudentId);
    function readCatalogue(courseIds?:string[]){
     return listRows<any>((from,to)=>{
@@ -303,11 +311,26 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
    setCourses(courseRows.map(c=>({...c,modules:[...(c.modules??[])].sort(inPosition).map(m=>({...m,lessons:[...(m.lessons??[])].sort(inPosition).map(l=>({
     id:l.id,module_id:l.module_id,title:l.title,position:l.position,objective:"",notes:"",worked_example:"",video_url:l.video_url??null,resources:[],questions:[],questionCount:l.questions?.[0]?.count??0
    }))}))})));
-   setStudents(profiles);setEnrolments(studentEnrolments);setRecords(progressRows);
-   setCompleted(progressRows.filter(row=>row.completed_at).map(row=>row.lesson_id));
-   setLast([...progressRows].sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id??null);
+   if(!keepPeople){
+    setStudents(profiles);setEnrolments(studentEnrolments);setRecords(progressRows);
+    setCompleted(progressRows.filter(row=>row.completed_at).map(row=>row.lesson_id));
+    setLast([...progressRows].sort((a,b)=>String(b.last_accessed_at).localeCompare(String(a.last_accessed_at)))[0]?.lesson_id??null);
+    peopleLoaded.current=true;
+   }
    setCatalogueReady(true);setCatalogueVersion(value=>value+1);
   }catch(error){if(isCurrent()){const message=error instanceof Error?error.message:"Your courses could not be loaded.";setActivityLoadError(message);setMessage(message)}}
+  finally{loadsRunning.current--}
+ }
+ /** After a save inside one lesson, update its course-list entry and reload only that lesson. */
+ function refreshLesson(id:string,change:(lesson:Lesson)=>Partial<Lesson>=()=>({})){
+  setCourses(rows=>rows.map(c=>!lessons(c).some(item=>item.id===id)?c:{...c,modules:c.modules.map(m=>({...m,
+   lessons:m.lessons.map(item=>item.id===id?{...item,...change(item)}:item)
+  }))}));
+  // Reloading another lesson would discard whatever the tutor has started typing there.
+  if(openLessonId.current===id)setLessonRevision(value=>value+1);
+  setSectionRevision(value=>value+1);
+  // A reload already under way may have read this lesson before the save.
+  if(loadsRunning.current)void load(undefined,true);
  }
  const needsCatalogue=!isTutor||!["Dashboard","Account","Shop"].includes(page)||(page==="Dashboard"&&flagsOpen);
  useEffect(()=>{
@@ -359,21 +382,27 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   const client=db,scope=sectionScope;
   const sectionCourses=layoutCourse?[layoutCourse]:visible;
   const lessonIds=sectionCourses.flatMap(lessons).map(item=>item.id);
+  // A review only shows scheduled questions, so load just the lessons that hold them.
+  if(sectionKey==="review")setSectionData(undefined);
+  const neededLessons=sectionKey==="review"?import("./review-lessons").then(module=>module.scheduledLessonIds(client,userId,lessonIds)):Promise.resolve(lessonIds);
   const questions=sectionKey==="analytics"?listRows<Q & {lesson_id:string}>((from,to)=>
    client.from("questions").select("id,lesson_id,position,prompt").order("position").order("id").range(from,to)):
    sectionKey==="progress"?questionIndex(client,lessonIds):
-   idsInBatches(lessonIds,ids=>fetchAllQuestions(client,ids).then(result=>{
+   sectionKey==="layout"?idsInBatches(lessonIds,ids=>listRows<Q & {lesson_id:string}>((from,to)=>
+    client.from("questions").select("id,lesson_id,position,prompt").in("lesson_id",ids!).order("position").order("id").range(from,to))):
+   neededLessons.then(needed=>idsInBatches(needed,ids=>fetchAllQuestions(client,ids).then(result=>{
     if(result.error)throw Error(result.error.message);
     return result.data??[];
-   }));
+   })));
   const activityFields="id,student_id,question_id,attempted_at,attempt_context";
   const attempts=sectionKey==="progress"||sectionKey==="analytics"?listRows<ReviewAttempt>((from,to)=>{
    const query=client.from("practice_attempts").select(sectionKey==="analytics"?activityFields+",is_correct":activityFields);
    return (isTutor?query:query.eq("student_id",userId)).order("attempted_at").order("id").range(from,to);
   }):Promise.resolve([]);
-  const support=sectionKey==="review"||sectionKey==="layout"?idsInBatches(lessonIds,ids=>listRows<Lesson>((from,to)=>client.from("lessons")
-   .select("id,objective,notes,worked_example,video_url,lesson_flow,notes_image_path,notes_image_alt,example_image_path,example_image_alt")
-   .in("id",ids!).order("id").range(from,to))):Promise.resolve([]);
+  const supportFields=sectionKey==="layout"?"id,worked_example,lesson_flow,example_image_path":
+   "id,objective,notes,worked_example,video_url,lesson_flow,notes_image_path,notes_image_alt,example_image_path,example_image_alt";
+  const support=sectionKey==="review"||sectionKey==="layout"?neededLessons.then(needed=>idsInBatches(needed,ids=>listRows<Lesson>((from,to)=>client.from("lessons")
+   .select(supportFields).in("id",ids!).order("id").range(from,to) as unknown as PromiseLike<{data:unknown[]|null;error:{message:string}|null}>))):Promise.resolve([]);
   void Promise.all([questions,attempts,sectionKey==="analytics"?lessonProgress(client):Promise.resolve(records),support]).then(([questions,attempts,progress,details])=>{
    if(!active)return;
    const index=groupRows(questions,row=>row.lesson_id);
@@ -388,7 +417,9 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  // Incomplete sets remain untouched; deliberate imports remain in Content.
  // Year 10 also uses read-through layout defaults. Content imports are explicit.
  useEffect(()=>{const context=(document as any).modelContext;if(!context?.registerTool)return;const controller=new AbortController();Promise.resolve(context.registerTool({name:"open_enrolled_course",title:"Open course",description:"Open a course that is available to the current user.",inputSchema:{type:"object",properties:{courseId:{type:"string"}},required:["courseId"],additionalProperties:false},annotations:{readOnlyHint:true},execute(input:any){if(typeof input?.courseId!=="string"||!visible.some(c=>c.id===input.courseId))throw new Error("Course is unavailable");openCourse(input.courseId);return {opened:true,courseId:input.courseId}}},{signal:controller.signal})).catch(()=>{});return()=>controller.abort()},[visible]);
- async function save(table:string,data:any,id?:string){const r=id?await db.from(table).update(data).eq("id",id):await db.from(table).insert(data);if(r.error)setMessage(r.error.message);else await load()}
+ async function save(table:string,data:any,id?:string){const r=id?await db.from(table).update(data).eq("id",id):await db.from(table).insert(data);if(r.error)setMessage(r.error.message);
+  // A course or enrolment change can also change who is enrolled.
+  else await load(undefined,table==="modules"||table==="lessons")}
  async function addCourse(values:{title:string;description:string}){if(!isTutor)throw new Error("Tutor permission is required.");const {error}=await db.from("courses").insert(values);if(error)throw new Error(error.message);await load()}
  async function editCourse(c:Course){const title=prompt("Course title",c.title);if(!title)return;const description=prompt("Description",c.description);if(description===null)return;await save("courses",{title,description},c.id)}
  async function addModule(c:Course){const title=prompt("Module title")?.trim();if(!title)return;await save("modules",{course_id:c.id,title,position:c.modules.length})}
@@ -396,17 +427,21 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  async function addLesson(m:Module){const title=prompt("Lesson title")?.trim();if(!title)return;const objective=prompt("Learning objective")||"";await save("lessons",{module_id:m.id,title,objective,position:m.lessons.length})}
  async function saveQuestion(l:Lesson,old:Q|null,values:QuestionValues,file:File|null,alt:string,remove:boolean){
   let id=old?.id;
+  const refresh=()=>{
+   refreshLesson(l.id,item=>old?{}:{questionCount:(item.questionCount??0)+1});
+   if(openLessonId.current===l.id)setQuestionEditor(null);
+  };
   if(old){const {error}=await db.from("questions").update({...values,...(!file&&old.image_path&&!remove?{image_alt:alt}:{})}).eq("id",old.id);if(error){setMessage(error.message);return false}}
   else{const {data,error}=await db.from("questions").insert({lesson_id:l.id,...values,position:l.questions.length}).select("id").single();if(error||!data){setMessage(error?.message||"Could not create question.");return false}id=data.id}
-  if(file){const uploaded=await uploadQuestionImage({...values,id:id!,image_path:old?.image_path},file,alt);if(!uploaded){setMessage("Question text saved, but the image upload failed. Reopen this question to retry.");await load();setQuestionEditor(null);return true}}
-  else if(remove&&old?.image_path)await removeQuestionImage(old);
-  await load();setQuestionEditor(null);setMessage("Question saved.");return true;
+  if(file){const uploaded=await uploadQuestionImage({...values,id:id!,image_path:old?.image_path},file,alt);if(!uploaded){setMessage("Question text saved, but the image upload failed. Reopen this question to retry.");refresh();return true}}
+  else if(remove&&old?.image_path&&!await removeQuestionImage(old)){setMessage("Question text saved, but the image could not be removed. Reopen this question to retry.");refresh();return true}
+  refresh();setMessage("Question saved.");return true;
  }
- async function uploadQuestionImage(q:Q,file:File,alt:string){const types:{[key:string]:string}={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};if(!types[file.type]||!file.name.toLowerCase().match(/\.(png|jpe?g|webp)$/)){setMessage("Choose a PNG, JPEG or WebP image.");return false}if(file.size>8*1024*1024){setMessage("Question images must be 8 MB or smaller.");return false}const path=`${q.id}/${crypto.randomUUID()}.${types[file.type]}`;const uploaded=await db.storage.from("question-images").upload(path,file,{contentType:file.type,upsert:false});if(uploaded.error){setMessage(uploaded.error.message);return false}const saved=await db.from("questions").update({image_path:path,image_alt:alt}).eq("id",q.id);if(saved.error){await db.storage.from("question-images").remove([path]);setMessage(saved.error.message);return false}if(q.image_path)await db.storage.from("question-images").remove([q.image_path]);await load();setMessage("Diagram saved.");return true}
- async function removeQuestionImage(q:Q){if(!q.image_path)return false;const {error}=await db.from("questions").update({image_path:null,image_alt:""}).eq("id",q.id);if(error){setMessage(error.message);return false}await db.storage.from("question-images").remove([q.image_path]);await load();setMessage("Diagram removed.");return true}
+ async function uploadQuestionImage(q:Q,file:File,alt:string){const types:{[key:string]:string}={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};if(!types[file.type]||!file.name.toLowerCase().match(/\.(png|jpe?g|webp)$/)){setMessage("Choose a PNG, JPEG or WebP image.");return false}if(file.size>8*1024*1024){setMessage("Question images must be 8 MB or smaller.");return false}const path=`${q.id}/${crypto.randomUUID()}.${types[file.type]}`;const uploaded=await db.storage.from("question-images").upload(path,file,{contentType:file.type,upsert:false});if(uploaded.error){setMessage(uploaded.error.message);return false}const saved=await db.from("questions").update({image_path:path,image_alt:alt}).eq("id",q.id);if(saved.error){await db.storage.from("question-images").remove([path]);setMessage(saved.error.message);return false}if(q.image_path)await db.storage.from("question-images").remove([q.image_path]);return true}
+ async function removeQuestionImage(q:Q){if(!q.image_path)return false;const {error}=await db.from("questions").update({image_path:null,image_alt:""}).eq("id",q.id);if(error){setMessage(error.message);return false}await db.storage.from("question-images").remove([q.image_path]);return true}
  async function saveLessonImage(l:Lesson,kind:"notes"|"example",change:ImageEdit){const pathKey=`${kind}_image_path` as const,altKey=`${kind}_image_alt` as const,oldPath=l[pathKey];if(change.file){const extension=change.file.type==="image/png"?"png":change.file.type==="image/jpeg"?"jpg":"webp";const path=`${l.id}/${kind}-${crypto.randomUUID()}.${extension}`;const uploaded=await db.storage.from("lesson-images").upload(path,change.file,{contentType:change.file.type,upsert:false});if(uploaded.error){setMessage(uploaded.error.message);return false}const saved=await db.from("lessons").update({[pathKey]:path,[altKey]:change.alt.trim()}).eq("id",l.id);if(saved.error){await db.storage.from("lesson-images").remove([path]);setMessage(saved.error.message);return false}if(oldPath)await db.storage.from("lesson-images").remove([oldPath]);return true}if(change.remove&&oldPath){const {error}=await db.from("lessons").update({[pathKey]:null,[altKey]:""}).eq("id",l.id);if(error){setMessage(error.message);return false}await db.storage.from("lesson-images").remove([oldPath]);return true}if(oldPath&&change.alt.trim()!==l[altKey]){const {error}=await db.from("lessons").update({[altKey]:change.alt.trim()}).eq("id",l.id);if(error){setMessage(error.message);return false}}return true}
- async function saveVideo(l:Lesson,url:string|null){if(url&&!embed(url)){setMessage("Use a valid YouTube or Vimeo video URL.");return false}const {error}=await db.from("lessons").update({video_url:url}).eq("id",l.id);if(error){setMessage(error.message);return false}await load();setMessage(url?"Video link saved.":"Video removed.");return true}
- async function uploadResource(l:Lesson,file:File){if(file.type!=="application/pdf"||!file.name.toLowerCase().endsWith(".pdf")){setMessage("Upload a PDF for in-portal viewing. Export other documents to PDF first.");return}if(file.size>20*1024*1024){setMessage("Files must be 20 MB or smaller.");return}setMessage("Uploading document…");const name=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=`${l.id}/${crypto.randomUUID()}-${name}`;const result=await db.storage.from("lesson-resources").upload(path,file,{contentType:file.type,upsert:false});if(result.error){setMessage(result.error.message);return}const resources=[...l.resources,{title:file.name,path}];const saved=await db.from("lessons").update({resources}).eq("id",l.id);if(saved.error){await db.storage.from("lesson-resources").remove([path]);setMessage(saved.error.message);return}setMessage("Document uploaded.");await load()}
+ async function saveVideo(l:Lesson,url:string|null){if(url&&!embed(url)){setMessage("Use a valid YouTube or Vimeo video URL.");return false}const {error}=await db.from("lessons").update({video_url:url}).eq("id",l.id);if(error){setMessage(error.message);return false}refreshLesson(l.id,()=>({video_url:url}));setMessage(url?"Video link saved.":"Video removed.");return true}
+ async function uploadResource(l:Lesson,file:File){if(file.type!=="application/pdf"||!file.name.toLowerCase().endsWith(".pdf")){setMessage("Upload a PDF for in-portal viewing. Export other documents to PDF first.");return}if(file.size>20*1024*1024){setMessage("Files must be 20 MB or smaller.");return}setMessage("Uploading document…");const name=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=`${l.id}/${crypto.randomUUID()}-${name}`;const result=await db.storage.from("lesson-resources").upload(path,file,{contentType:file.type,upsert:false});if(result.error){setMessage(result.error.message);return}const resources=[...l.resources,{title:file.name,path}];const saved=await db.from("lessons").update({resources}).eq("id",l.id);if(saved.error){await db.storage.from("lesson-resources").remove([path]);setMessage(saved.error.message);return}setMessage("Document uploaded.");refreshLesson(l.id)}
  function openResource(r:{title:string;url?:string;path?:string}){if(!r.path){setMessage("This external link cannot be protected inside the portal. Re-upload it as a PDF.");return}if(!r.path.toLowerCase().endsWith(".pdf")){setMessage("This file cannot be previewed. Upload a PDF version.");return}setViewing({title:r.title,path:r.path})}
  async function submitAnswer(q:Q,selectedIndex:number,correct:boolean,response?:string){
   const studentId=userId,lock=`${studentId}:${q.id}`;
@@ -476,7 +511,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
  </div>}{(overview||catalogueReady)&&<Suspense fallback={<SkeletonScreen label="Checking My students…" layout="compact"/>}><TutorAttention key={userId} client={db} tutorId={userId}
  onHomework={(studentId,taskId)=>{setAttentionHomework({studentId,taskId});setPage("Students")}}
  onTest={attempt=>{setAttentionTest(attempt);setPage("Practice tests")}}/></Suspense>}{!catalogueReady&&overviewError&&<p role="alert">Overview totals could not be loaded. <Button variant="outline" onClick={()=>setOverviewRevision(value=>value+1)}>Try again</Button></p>}<details className="flagged-questions-disclosure" open={flagsOpen} onToggle={event=>setFlagsOpen(event.currentTarget.open)}><summary>Flagged questions</summary>{flagsOpen&&(catalogueStatus||<FlaggedQuestions key={userId} actorId={userId} client={db} students={students} courses={courses} attempts={attemptRecords} onOpen={openFlaggedQuestion}/>)}</details><section><div className="report-dashboard-link"><div><h2>Reported problems</h2><p>Review new student reports and access their full history.</p></div><Button variant="outline" onClick={()=>setPage("Reported Problems")}>Open reports</Button></div></section><section><div className="report-dashboard-link"><div><h2>Student tasks</h2><p>The next subchapter is automatic. Add extra practice from each student’s enrolled courses.</p></div><Button variant="outline" onClick={()=>setPage("Students")}>Manage student tasks</Button></div></section><section><div className="section-head"><h2>Courses</h2><Suspense fallback={null}><NewCourseButton onCreate={addCourse}/></Suspense></div><div className="cards">{courses.map(c=><CourseCard key={c.id} c={c} open={()=>openCourse(c.id)}/>)}</div></section></>}
- {page==="Courses"&&isTutor&&(catalogueStatus||<>{year10Rollout.identificationIssue&&<p className="muted">{year10Rollout.identificationIssue}</p>}<Heading eyebrow="COURSE LIBRARY" title="Courses" description="Create and organise your teaching content."/><NewCourseButton onCreate={addCourse}/><div className="cards spaced">{visible.map(c=><CourseCard key={c.id} c={c} open={()=>openCourse(c.id)}/>)}</div></>)}
+ {page==="Courses"&&isTutor&&(catalogueStatus||<><Heading eyebrow="COURSE LIBRARY" title="Courses" description="Create and organise your teaching content."/><NewCourseButton onCreate={addCourse}/><div className="cards spaced">{visible.map(c=><CourseCard key={c.id} c={c} open={()=>openCourse(c.id)}/>)}</div></>)}
  {(page==="Course"||page==="Lesson")&&(!course||page==="Lesson"&&index<0)&&
   (catalogueStatus||<section><h1>{page==="Lesson"?"Lesson unavailable":"Course unavailable"}</h1>
    <p>This link may be out of date or the course may no longer be available to you.</p>
@@ -493,7 +528,7 @@ export default function Workspace({session,profile,initialRole}:WorkspaceIdentit
   if(item)openHomework(item.task,item.row.id);
  }}>{homeworkGroup.map(item=><option key={item.row.id} value={item.row.id}>{item.task.lesson.title}{item.completed?" (complete)":""}</option>)}</select></label>}
  </section>}{!isTutor&&visible.some(c=>c.id===course.id)&&<ReportProblemButton key={`${userId}:${lesson.id}`} client={db} lessonId={lesson.id} contextLabel={lesson.title}/>} {isTutor&&<Button variant="outline" onClick={()=>setEditingLesson(!editingLesson)}>{editingLesson?"Close editor":"Edit lesson"}</Button>}</div>
- {editingLesson&&isTutor&&<LessonEditor key={lesson.id} lesson={{...lesson,lesson_flow:lessonFlow}} practiceQuestions={lesson.questions} onCancel={()=>setEditingLesson(false)} onSave={async (values,images)=>{const {error}=await db.from("lessons").update(values).eq("id",lesson.id);if(error){setMessage(error.message);return}for(const kind of ["notes","example"] as const){if(!await saveLessonImage(lesson,kind,images[kind])){await load();setMessage("Lesson text saved, but an image could not be saved. Retry in the editor.");return}}await load();setEditingLesson(false);setMessage("Lesson saved.")}}/>}
+ {editingLesson&&isTutor&&<LessonEditor key={lesson.id} lesson={{...lesson,lesson_flow:lessonFlow}} practiceQuestions={lesson.questions} onCancel={()=>setEditingLesson(false)} onSave={async (values,images)=>{const {error}=await db.from("lessons").update(values).eq("id",lesson.id);if(error){setMessage(error.message);return}const saved=()=>refreshLesson(lesson.id,item=>({title:values.title??item.title,video_url:values.video_url===undefined?item.video_url:values.video_url}));for(const kind of ["notes","example"] as const){if(!await saveLessonImage(lesson,kind,images[kind])){saved();setMessage("Lesson text saved, but an image could not be saved. Retry in the editor.");return}}saved();if(openLessonId.current===lesson.id)setEditingLesson(false);setMessage("Lesson saved.")}}/>}
 <LessonFlow videoReport={!isTutor&&lesson.video_url?<ReportProblemButton key={`video:${userId}:${lesson.id}`} client={db} lessonId={lesson.id} contextLabel={lesson.title} video/>:null} homework={!!homework} lesson={{...lesson,lesson_flow:lessonFlow}} video={lesson.video_url?embed(lesson.video_url):null} notesImage={lesson.notes_image_path?<QuestionImage client={db} bucket="lesson-images" path={lesson.notes_image_path} alt={lesson.notes_image_alt||""}/>:null} exampleImage={lesson.example_image_path?<QuestionImage client={db} bucket="lesson-images" path={lesson.example_image_path} alt={lesson.example_image_alt||""}/>:null} canEditVideo={isTutor} onSaveVideo={url=>saveVideo(lesson,url)} questionCount={isTutor?lesson.questions.length:coreQuestionCount} answeredCount={isTutor?0:coreAnsweredCount} commonMistakesAfterPractice={course?.id===year9Rollout.courseId||course?.id===year10Rollout.courseId} practice={!practiceQuestionsReady?questionLoadStatus:<>{!isTutor&&!practiceHistoryReady&&<div role="status">{activityLoadError?<><p>Saved answers could not be loaded. Practice is unavailable until they are restored.</p><Button onClick={()=>void load()}>Try loading saved answers again</Button></>:<p>Loading your saved answers…</p>}</div>} <div className="section-head">{isTutor&&<Button variant="outline" onClick={()=>setQuestionEditor(questionEditor==="new"?null:"new")}><Plus size={16}/> Add question</Button>}</div>{isTutor&&questionEditor==="new"&&<QuestionEditor onSave={(values,file,alt,remove)=>saveQuestion(lesson,null,values,file,alt,remove)} onCancel={()=>setQuestionEditor(null)}/>} <QuestionFlagsProvider key={`${userId}:${lesson.id}`} studentId={userId} lessonId={lesson.id} client={db} enabled={!isTutor&&flagCourseIds.has(course.id)&&visible.some(c=>c.id===course.id)}><LessonPracticeTemplate key={`${userId}:${lesson.id}`} resumeKey={resumeKey} initialQuestion={targetQuestion?()=>targetQuestion:resumeOnOpen?()=>homework?firstHomeworkQuestion?.id:resumeKey?resumePracticeQuestion(resumeKey,lesson.questions,practiceAttemptIds):undefined:undefined} config={lessonFlow.template} questions={practiceQuestions}
  homework={homework?{firstUnansweredId:firstHomeworkQuestion?.id,onNext:nextHomework?()=>openHomework(nextHomework.task,nextHomework.row.id):undefined,
  }:undefined} help={lessonFlow.practice_help||{}} workedExampleAvailable={!!(lesson.worked_example||lesson.example_image_path)} tutor={isTutor} answered={homework?.answeredCount??coreAnsweredCount} coreCount={homework?.requiredCount??coreQuestionCount} firstUnansweredId={firstUnansweredCore?.id} completed={completed.includes(lesson.id)} canComplete={canCompleteCore} hasNext={index<ordered.length-1} onComplete={complete} onNext={()=>{void openLesson(course,ordered[index+1])}}>{practiceQuestions.map((q,n)=><div className={`question ${tabularChoiceQuestionIds.has(q.id)?"question-value-table":""}`} key={q.id} id={`practice-question-${q.id}`} tabIndex={-1}>{isTutor&&<span className="eyebrow">QUESTION {n+1}</span>}{q.id==="5c000005-0000-4000-8000-670000000006"&&<span className="practice-calculator-label"><Calculator size={15} aria-hidden="true"/>Calculator allowed</span>}{!isTutor&&visible.some(c=>c.id===course.id)&&<ReportProblemButton key={`${userId}:${q.id}`} client={db} lessonId={lesson.id} questionId={q.id} contextLabel={`${lesson.title} · Question ${n+1}`}/>}{isTutor&&<button className="question-edit" onClick={()=>setQuestionEditor(questionEditor===q.id?null:q.id)}>Edit question</button>}{q.id==="4c000004-0000-4000-8000-650000000022"?<LinearRelationTablePrompt prompt={structuredPractice?practicePrompt(q.prompt):q.prompt}/>:<h3><FormattedQuestionPrompt question={q} text={structuredPractice?practicePrompt(q.prompt):q.prompt}/></h3>}{structuredPractice&&lessonFlow.template?.reasoning_prompts[q.id]&&<p className="sign-reasoning-hint"><MathText text={lessonFlow.template.reasoning_prompts[q.id]}/></p>}{structuredPractice&&hasPracticeHelp(questionHelp(q))&&<QuestionHelp key={q.id} id={`question-help-${q.id}`} help={questionHelp(q)!}/>}<QuestionImage key={`${q.id}-${q.image_path||"empty"}`} client={db} path={q.image_path||null} alt={q.image_alt||""}/><FormattedQuestionDisplay question={q}/>{isGraphChoice(q.options)&&<LinearGraph graph={q.options.graph}/>}
